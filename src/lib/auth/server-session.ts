@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { Types } from "mongoose";
 import { auth } from "./auth";
 import type { AuthSessionUser, Permission } from "./types";
@@ -172,7 +173,7 @@ export async function requireOrganizationContext(
 /**
  * Non-throwing helper for Server Components to inspect current session + live DB permissions.
  */
-export async function getOptionalServerSession(): Promise<AuthSessionUser | null> {
+async function getOptionalServerSessionImpl(): Promise<AuthSessionUser | null> {
   const session = await auth();
   if (!session?.user?.id) {
     return null;
@@ -213,3 +214,5 @@ export async function getOptionalServerSession(): Promise<AuthSessionUser | null
     };
   }
 }
+
+export const getOptionalServerSession = cache(getOptionalServerSessionImpl);

@@ -73,6 +73,11 @@ export interface FarmDashboardStats {
   waterStatusBreakdown: { status: string; count: number }[];
 }
 
+export interface FarmOptionDTO {
+  id: string;
+  name: string;
+}
+
 function serializeFarm(
   doc: FarmDocument,
   stats: { plotCount: number; allocatedHectares: number } = {
@@ -245,6 +250,23 @@ export async function listFarms(
     ),
     meta: buildPaginationMeta(normalized.page, normalized.limit, totalItems),
   };
+}
+
+export async function listFarmOptions(
+  context: TenantContext
+): Promise<FarmOptionDTO[]> {
+  assertPermission(context.permissions, "farms.view");
+  await connectToDatabase();
+
+  const farms = await FarmModel.find(
+    withTenantFilter(context.organizationId)
+  )
+    .select("name")
+    .sort({ name: 1 })
+    .limit(100)
+    .lean();
+
+  return farms.map((farm) => ({ id: String(farm._id), name: farm.name }));
 }
 
 export async function getFarmById(

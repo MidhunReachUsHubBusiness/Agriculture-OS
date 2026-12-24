@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import {
   Building2,
   Calendar,
   CheckSquare,
-  KeyRound,
   Landmark,
   Mail,
   MapPin,
@@ -20,7 +20,10 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import { StatCard } from "@/components/shared/stat-card";
+import {
+  DashboardMetrics,
+  DashboardMetricsFallback,
+} from "./dashboard-metrics";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -31,17 +34,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  getOptionalServerSession,
-  requireOrganizationContext,
-} from "@/lib/auth/server-session";
-import { getExecutiveKpiSnapshot } from "@/modules/analytics/services/analytics.service";
+import { getOptionalServerSession } from "@/lib/auth/server-session";
 import { listUserOrganizations } from "@/modules/organizations/services/organization.service";
-import { MembershipModel } from "@/modules/organizations/models/membership.model";
-import { RoleModel } from "@/modules/organizations/models/role.model";
-import { InvitationModel } from "@/modules/organizations/models/invitation.model";
-import { Types } from "mongoose";
-import { connectToDatabase } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -90,34 +84,6 @@ export default async function DashboardOverviewPage() {
     );
   }
 
-  await connectToDatabase();
-  const orgObjectId = new Types.ObjectId(sessionUser.activeOrganizationId);
-
-  const [memberCount, roleCount, pendingInvitesCount, tenantContext] =
-    await Promise.all([
-      MembershipModel.countDocuments({
-        organizationId: orgObjectId,
-        status: "active",
-        deletedAt: null,
-      }),
-      RoleModel.countDocuments({
-        organizationId: orgObjectId,
-        deletedAt: null,
-      }),
-      InvitationModel.countDocuments({
-        organizationId: orgObjectId,
-        status: "pending",
-        deletedAt: null,
-      }),
-      requireOrganizationContext(),
-    ]);
-
-  const kpis = await getExecutiveKpiSnapshot(tenantContext);
-  const fmtMoney = (v: number | null) =>
-    v === null
-      ? "Restricted"
-      : `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -154,97 +120,12 @@ export default async function DashboardOverviewPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <StatCard
-          title="Farms / Plots"
-          value={
-            kpis.totalFarms !== null && kpis.totalPlots !== null
-              ? `${kpis.totalFarms} / ${kpis.totalPlots}`
-              : "Restricted"
-          }
-          subtitle={
-            kpis.totalLandAreaHectares !== null
-              ? `${kpis.totalLandAreaHectares.toLocaleString()} ha total area`
-              : "farms.view required"
-          }
-          icon={MapPin}
+      <Suspense fallback={<DashboardMetricsFallback />}>
+        <DashboardMetrics
+          sessionUser={sessionUser}
+          organizations={organizations}
         />
-        <StatCard
-          title="Active Cycles"
-          value={kpis.activeCultivationCycles ?? "Restricted"}
-          subtitle={
-            kpis.activeCrops !== null
-              ? `${kpis.activeCrops} active crops`
-              : "cultivation.view required"
-          }
-          icon={Sprout}
-        />
-        <StatCard
-          title="Harvest Yield"
-          value={
-            kpis.actualProductionKg !== null
-              ? `${kpis.actualProductionKg.toLocaleString()} kg`
-              : "Restricted"
-          }
-          subtitle={
-            kpis.expectedProductionKg !== null
-              ? `Expected: ${kpis.expectedProductionKg.toLocaleString()} kg`
-              : "harvest.view required"
-          }
-          icon={Wheat}
-        />
-        <StatCard
-          title="Inventory Value"
-          value={fmtMoney(kpis.totalInventoryValue)}
-          subtitle={
-            kpis.totalEmployees !== null
-              ? `${kpis.totalEmployees} active employees`
-              : "On-hand valuation"
-          }
-          icon={Package}
-        />
-        <StatCard
-          title="Net Profitability"
-          value={fmtMoney(kpis.overallProfitability)}
-          subtitle={
-            kpis.totalSales !== null && kpis.totalExpenses !== null
-              ? `Sales ${fmtMoney(kpis.totalSales)} | Exp ${fmtMoney(kpis.totalExpenses)}`
-              : "finance.view required"
-          }
-          icon={Landmark}
-        />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Active Workspace"
-          value={sessionUser.activeOrganizationName ?? "—"}
-          subtitle={`${organizations.length} total membership(s)`}
-          badge="Tenant"
-          icon={Building2}
-        />
-        <StatCard
-          title="Your Permissions"
-          value={sessionUser.permissions.length}
-          subtitle={`Assigned role: ${sessionUser.activeRoleName ?? "—"}`}
-          badge="RBAC"
-          icon={KeyRound}
-        />
-        <StatCard
-          title="Active Members"
-          value={memberCount}
-          subtitle="Active users inside this organization"
-          badge="Team"
-          icon={Users}
-        />
-        <StatCard
-          title="Roles & Invitations"
-          value={`${roleCount} / ${pendingInvitesCount}`}
-          subtitle="Configured roles / pending invites"
-          badge="Access"
-          icon={Mail}
-        />
-      </div>
+      </Suspense>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

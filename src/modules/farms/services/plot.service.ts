@@ -66,6 +66,21 @@ export interface PlotDTO {
   updatedAt: string;
 }
 
+export type PlotDirectoryItemDTO = Pick<
+  PlotDTO,
+  | "id"
+  | "farmId"
+  | "farmName"
+  | "farmCode"
+  | "name"
+  | "code"
+  | "area"
+  | "areaHectares"
+  | "soilType"
+  | "status"
+  | "irrigationType"
+>;
+
 function serializePlot(
   doc: PlotDocument,
   farmInfo: { name: string; code: string } = { name: "Farm", code: "—" },
@@ -235,6 +250,88 @@ export async function listPlots(
     items: plots.map((plot) =>
       serializePlot(plot as PlotDocument, farmMap.get(String(plot.farmId)))
     ),
+    meta: buildPaginationMeta(normalized.page, normalized.limit, totalItems),
+  };
+}
+
+export async function listPlotDirectory(
+  context: TenantContext,
+  params: Partial<PaginationParams> & {
+    farmId?: string;
+    status?: string;
+    soilType?: string;
+  } = {}
+): Promise<PaginatedResult<PlotDirectoryItemDTO>> {
+  assertPermission(context.permissions, "farms.view");
+  await connectToDatabase();
+
+  const normalized = normalizePagination(params, [
+    "createdAt",
+    "name",
+    "code",
+    "areaHectares",
+  ]);
+  const filter: Record<string, unknown> = withTenantFilter(
+    context.organizationId
+  );
+  if (params.farmId) filter.farmId = new Types.ObjectId(params.farmId);
+  if (params.status) filter.status = params.status;
+  if (params.soilType) filter.soilType = params.soilType;
+  if (params.search) {
+    const escaped = params.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.$or = [
+      { name: { $regex: escaped, $options: "i" } },
+      { code: { $regex: escaped, $options: "i" } },
+    ];
+  }
+
+  const [plots, totalItems] = await Promise.all([
+    PlotModel.find(filter)
+      .select("farmId name code area areaHectares soilType status irrigationType")
+      .sort(normalized.sortRecord)
+      .skip(normalized.skip)
+      .limit(normalized.limit)
+      .lean(),
+    PlotModel.countDocuments(filter),
+  ]);
+
+  if (plots.length === 0) {
+    return {
+      items: [],
+      meta: buildPaginationMeta(normalized.page, normalized.limit, totalItems),
+    };
+  }
+
+  const farmIds = Array.from(new Set(plots.map((plot) => String(plot.farmId)))).map(
+    (id) => new Types.ObjectId(id)
+  );
+  const farms = await FarmModel.find({
+    _id: { $in: farmIds },
+    organizationId: new Types.ObjectId(context.organizationId),
+  })
+    .select("name code")
+    .lean();
+  const farmMap = new Map(
+    farms.map((farm) => [String(farm._id), { name: farm.name, code: farm.code }])
+  );
+
+  return {
+    items: plots.map((plot) => {
+      const farmInfo = farmMap.get(String(plot.farmId));
+      return {
+        id: String(plot._id),
+        farmId: String(plot.farmId),
+        farmName: farmInfo?.name ?? "Farm",
+        farmCode: farmInfo?.code ?? "—",
+        name: plot.name,
+        code: plot.code,
+        area: plot.area,
+        areaHectares: Number(plot.areaHectares.toFixed(2)),
+        soilType: plot.soilType,
+        status: plot.status,
+        irrigationType: plot.irrigationType,
+      };
+    }),
     meta: buildPaginationMeta(normalized.page, normalized.limit, totalItems),
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Eye, Plus } from "lucide-react";
@@ -19,8 +19,8 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { apiFetch } from "@/lib/utils/api-client";
 import type { PaginationMeta } from "@/types";
 import { PLOT_STATUSES, SOIL_TYPES } from "../constants/farm.constants";
-import type { FarmDTO } from "../services/farm.service";
-import type { PlotDTO } from "../services/plot.service";
+import type { FarmOptionDTO } from "../services/farm.service";
+import type { PlotDirectoryItemDTO } from "../services/plot.service";
 
 export function PlotListingView({
   initialItems,
@@ -28,9 +28,9 @@ export function PlotListingView({
   farms,
   canCreate,
 }: {
-  initialItems: PlotDTO[];
+  initialItems: PlotDirectoryItemDTO[];
   initialMeta: PaginationMeta;
-  farms: FarmDTO[];
+  farms: FarmOptionDTO[];
   canCreate: boolean;
 }) {
   const [items, setItems] = useState(initialItems);
@@ -42,10 +42,24 @@ export function PlotListingView({
   const [page, setPage] = useState(initialMeta.page);
   const [limit, setLimit] = useState(initialMeta.limit);
   const [loading, setLoading] = useState(false);
+  const lastRequestKey = useRef(
+    JSON.stringify([initialMeta.page, initialMeta.limit, "", "all", "all", "all"])
+  );
 
   const debouncedSearch = useDebounce(search, 300);
+  const requestKey = JSON.stringify([
+    page,
+    limit,
+    debouncedSearch.trim(),
+    farmFilter,
+    statusFilter,
+    soilFilter,
+  ]);
 
   useEffect(() => {
+    if (lastRequestKey.current === requestKey) return;
+    lastRequestKey.current = requestKey;
+
     let cancelled = false;
     async function load() {
       setLoading(true);
@@ -59,7 +73,9 @@ export function PlotListingView({
       if (soilFilter !== "all") params.set("soilType", soilFilter);
 
       try {
-        const res = await apiFetch<PlotDTO[]>(`/api/plots?${params.toString()}`);
+        const res = await apiFetch<PlotDirectoryItemDTO[]>(
+          `/api/plots?${params.toString()}`
+        );
         if (cancelled) return;
         setItems(res.data);
         const pagination = res.meta?.pagination as PaginationMeta | undefined;
@@ -79,9 +95,9 @@ export function PlotListingView({
     return () => {
       cancelled = true;
     };
-  }, [page, limit, debouncedSearch, farmFilter, statusFilter, soilFilter]);
+  }, [page, limit, debouncedSearch, farmFilter, statusFilter, soilFilter, requestKey]);
 
-  const columns: ColumnDef<PlotDTO>[] = useMemo(
+  const columns: ColumnDef<PlotDirectoryItemDTO>[] = useMemo(
     () => [
       {
         accessorKey: "name",
@@ -203,7 +219,11 @@ export function PlotListingView({
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-40">
+              <SelectTrigger
+                size="sm"
+                className="w-40"
+                aria-label="Filter plots by farm"
+              >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -225,7 +245,11 @@ export function PlotListingView({
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-32">
+            <SelectTrigger
+              size="sm"
+              className="w-32"
+              aria-label="Filter plots by status"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -247,7 +271,11 @@ export function PlotListingView({
               }
             }}
           >
-            <SelectTrigger size="sm" className="w-32">
+            <SelectTrigger
+              size="sm"
+              className="w-32"
+              aria-label="Filter plots by soil type"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

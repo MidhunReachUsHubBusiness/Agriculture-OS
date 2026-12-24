@@ -1,4 +1,5 @@
 import { Types } from "mongoose";
+import { cache } from "react";
 import { INITIAL_ROLE_DEFINITIONS } from "@/lib/auth/permissions";
 import { assertPermission, type TenantContext } from "@/lib/auth";
 import { connectToDatabase, withTransaction } from "@/lib/db";
@@ -289,7 +290,7 @@ export async function createOrganization(
   return toOrganizationDTO(org);
 }
 
-export async function listUserOrganizations(
+async function listUserOrganizationsImpl(
   userId: string
 ): Promise<UserOrganizationSummary[]> {
   await connectToDatabase();
@@ -360,6 +361,8 @@ export async function listUserOrganizations(
 
   return summaries;
 }
+
+export const listUserOrganizations = cache(listUserOrganizationsImpl);
 
 export async function getActiveOrganizationDetails(
   context: TenantContext

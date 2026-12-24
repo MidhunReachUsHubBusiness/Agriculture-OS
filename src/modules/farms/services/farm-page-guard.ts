@@ -1,10 +1,7 @@
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
-import {
-  getOptionalServerSession,
-  requireOrganizationContext,
-} from "@/lib/auth/server-session";
-import type { TenantContext } from "@/lib/auth/tenant-context";
+import { getOptionalServerSession } from "@/lib/auth/server-session";
+import { buildTenantContext, type TenantContext } from "@/lib/auth/tenant-context";
 import type { Permission } from "@/lib/auth/types";
 
 export async function resolveFarmPageContext(
@@ -25,6 +22,6 @@ export async function resolveFarmPageContext(
     return { authorized: false, missingPermission: requiredPermission };
   }
 
-  const context = await requireOrganizationContext(requiredPermission);
+  const context = buildTenantContext(sessionUser, requiredPermission);
   return { authorized: true, context };
 }
