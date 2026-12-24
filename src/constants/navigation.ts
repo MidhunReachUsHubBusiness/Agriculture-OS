@@ -446,6 +446,23 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
         iconName: "file-text",
         requiredPermission: "audit.view",
       },
+      {
+        title: "Notifications",
+        href: "/notifications",
+        iconName: "mail",
+      },
+      {
+        title: "Integrations",
+        href: "/settings/integrations",
+        iconName: "shield-check",
+        requiredPermission: "organization.view",
+      },
+      {
+        title: "Scheduled Jobs",
+        href: "/settings/jobs",
+        iconName: "clock",
+        requiredPermission: "organization.manage",
+      },
     ],
   },
 ];

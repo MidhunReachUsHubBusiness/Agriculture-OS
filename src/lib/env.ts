@@ -42,6 +42,34 @@ const envSchema = z.object({
   CLOUDINARY_CLOUD_NAME: optionalNonEmptyString,
   CLOUDINARY_API_KEY: optionalNonEmptyString,
   CLOUDINARY_API_SECRET: optionalNonEmptyString,
+
+  // Email Integration
+  EMAIL_PROVIDER: z.enum(["disabled", "resend", "smtp"]).default("disabled"),
+  EMAIL_FROM: optionalNonEmptyString,
+  RESEND_API_KEY: optionalNonEmptyString,
+  SMTP_HOST: optionalNonEmptyString,
+  SMTP_PORT: z.coerce.number().int().positive().optional(),
+  SMTP_USER: optionalNonEmptyString,
+  SMTP_PASS: optionalNonEmptyString,
+
+  // WhatsApp Business API Integration
+  WHATSAPP_PROVIDER: z.enum(["disabled", "meta_cloud"]).default("disabled"),
+  WHATSAPP_PHONE_NUMBER_ID: optionalNonEmptyString,
+  WHATSAPP_ACCESS_TOKEN: optionalNonEmptyString,
+
+  // SMS Integration
+  SMS_PROVIDER: z.enum(["disabled", "twilio"]).default("disabled"),
+  TWILIO_ACCOUNT_SID: optionalNonEmptyString,
+  TWILIO_AUTH_TOKEN: optionalNonEmptyString,
+  TWILIO_FROM_NUMBER: optionalNonEmptyString,
+
+  // Weather API Integration
+  WEATHER_PROVIDER: z.enum(["disabled", "openweather"]).default("disabled"),
+  WEATHER_API_KEY: optionalNonEmptyString,
+  WEATHER_BASE_URL: optionalUrlString.default("https://api.openweathermap.org/data/2.5"),
+
+  // Persistent Scheduled Job Worker Secret
+  CRON_SECRET: optionalNonEmptyString,
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -104,4 +132,36 @@ export function isStorageConfigured(source: NodeJS.ProcessEnv = process.env): bo
     );
   }
   return Boolean(env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY);
+}
+
+export function isEmailConfigured(source: NodeJS.ProcessEnv = process.env): boolean {
+  const env = getEnv(source);
+  if (env.EMAIL_PROVIDER === "resend") {
+    return Boolean(env.RESEND_API_KEY && env.EMAIL_FROM);
+  }
+  if (env.EMAIL_PROVIDER === "smtp") {
+    return Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.EMAIL_FROM);
+  }
+  return false;
+}
+
+export function isWhatsAppConfigured(source: NodeJS.ProcessEnv = process.env): boolean {
+  const env = getEnv(source);
+  return (
+    env.WHATSAPP_PROVIDER === "meta_cloud" &&
+    Boolean(env.WHATSAPP_PHONE_NUMBER_ID && env.WHATSAPP_ACCESS_TOKEN)
+  );
+}
+
+export function isSmsConfigured(source: NodeJS.ProcessEnv = process.env): boolean {
+  const env = getEnv(source);
+  return (
+    env.SMS_PROVIDER === "twilio" &&
+    Boolean(env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER)
+  );
+}
+
+export function isWeatherConfigured(source: NodeJS.ProcessEnv = process.env): boolean {
+  const env = getEnv(source);
+  return env.WEATHER_PROVIDER === "openweather" && Boolean(env.WEATHER_API_KEY);
 }

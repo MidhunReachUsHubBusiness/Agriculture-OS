@@ -27,6 +27,8 @@ src/
       harvest/                    # Phase 7 Harvest & Post-Harvest UI: /harvest, /plans, /records, /batches, /quality
       sales/                      # Phase 8 Sales & Distribution UI: /sales, /customers, /products, /orders, /deliveries
       finance/                    # Phase 9 Finance & Accounting UI: /finance, /transactions, /costing, /reports
+      notifications/              # Phase 10 Notification Center UI: /notifications
+      settings/                   # /settings/organization, /users, /roles, /invitations, /audit-logs, /integrations, /jobs
     api/
       auth/                       # Auth.js + register + forgot/reset password
       organizations/              # Multi-org CRUD & switching
@@ -43,6 +45,9 @@ src/
       warehouses/locations/       # Warehouse storage zone/bin/silo CRUD
       sales/                      # Customers, products, price lists, quotations, sales orders, deliveries, invoices, payments, returns, stats
       finance/                    # Accounts, transfers, expense categories, transactions, reports & costing
+      notifications/              # Notification center, mark-read, preferences
+      integrations/               # Non-secret integration settings & weather proxy
+      jobs/                       # Persistent job queue listing, enqueue & CRON_SECRET worker trigger
       uploads/logo/, uploads/land-asset/, uploads/task-attachment/, uploads/employee-document/
       health/
   modules/
@@ -60,6 +65,8 @@ src/
     harvest/                      # HarvestPlanModel, HarvestRecordModel, HarvestBatchModel, ProductGradeModel, QualityInspectionModel, WastageRecordModel, services & UI views
     sales/                        # CustomerModel, ProductModel, PriceListModel, QuotationModel, SalesOrderModel, SalesOrderItemModel, InvoiceModel, PaymentModel, DeliveryModel, SalesReturnModel, services & UI views
     finance/                      # FinanceAccountModel, ExpenseCategoryModel, FinancialTransactionModel, costing/P&L/cash-flow engines & UI views
+    notifications/                # NotificationModel, NotificationPreferenceModel, BackgroundJobModel, dispatch & atomic worker engines, UI views
+    integrations/                 # IntegrationConfigModel, env-only provider adapters (email, whatsapp, sms, weather), integration service & UI view
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -116,3 +123,9 @@ src/
 
 - **Unique Source Deduplication**: `FinancialTransactionModel` enforces a unique partial index on `{ organizationId, sourceType, sourceId }`, preventing duplicate recording of Purchasing/Sales transactions.
 - **Live Operational Rollups**: P&L, Cash Flow, AP (`Supplier`), AR (`Customer`), Cultivation Costing (`seeds`, `fertilizers`, `pesticides`, `labour`, `machinery`, `fuel`, `irrigation`, `other`), Crop-wise Profitability, Farm-wise Profitability, and Monthly Summaries are computed directly from linked collections without duplicating Sales invoices, Supplier payments, or Wage records.
+
+## Phase 10 Notifications, Env-Only Integrations & Persistent Job Worker
+
+- **Environment-Only Credentials**: API keys and secrets are never persisted in MongoDB or sent to the browser. `upsertIntegrationConfig` strips secret-like keys (`secret`, `token`, `password`, `apiKey`) before storing non-secret metadata.
+- **Graceful Degradation**: Disabled or unconfigured external adapters (Resend, Meta Cloud WhatsApp, Twilio SMS, OpenWeatherMap) return `status: "skipped"` recorded inside `Notification.deliveryRecords[]` without blocking core workflows.
+- **Persistent Queue & Atomic Locking**: Background jobs (`low_stock_alerts`, `expiry_alerts`, `task_deadline_reminders`, `harvest_reminders`, `irrigation_reminders`, `payment_reminders`, `periodic_report`) run via `BackgroundJobModel` atomic `findOneAndUpdate` locking from `POST /api/jobs/run` (`Authorization: Bearer $CRON_SECRET` or `organization.manage`) or `src/scripts/run-jobs.ts`.

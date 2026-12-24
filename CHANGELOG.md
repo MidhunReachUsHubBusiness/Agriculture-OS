@@ -2,6 +2,15 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [1.1.0] - 2026-12-24 — Phase 10: Notifications & External Integrations
+
+### Added
+- **Env & Audit Config**: Added Zod-validated env vars and helpers (`isEmailConfigured`, `isWhatsAppConfigured`, `isSmsConfigured`, `isWeatherConfigured`) in `src/lib/env.ts` and `.env.example`. Extended `AuditLogModel` `resourceType` with `"notification" | "integration" | "job"`.
+- **Models (4 Tenant-Scoped)**: Added `NotificationModel` (with unique partial `{ organizationId, recipientUserId, dedupeKey }` index and `deliveryRecords[]`), `NotificationPreferenceModel`, `IntegrationConfigModel` (non-secret metadata only), and `BackgroundJobModel`.
+- **Provider Adapters & Services**: Added pluggable adapters for Email (Resend), WhatsApp (Meta Cloud), SMS (Twilio), and Weather (OpenWeatherMap), plus `notification.service.ts`, `integration.service.ts`, `job-worker.service.ts`, and standalone CLI runner `src/scripts/run-jobs.ts`.
+- **API Routes & 3 UI Pages**: Added `/api/notifications/*`, `/api/integrations/*`, `/api/jobs/*`, navbar unread bell badge, `/notifications`, `/settings/integrations`, and `/settings/jobs`.
+- **Tests**: Added `src/__tests__/phase10-notifications-integrations.test.ts` verifying env helpers, deduplication, category opt-out, graceful skipped delivery tracking, secret stripping, RBAC, and atomic job claiming.
+
 ## [1.0.0] - 2026-12-24 — Phase 9: Finance & Accounting Management
 
 ### Added

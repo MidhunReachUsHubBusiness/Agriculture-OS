@@ -264,3 +264,26 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 1. **`financeaccounts` (`FinanceAccountModel`)**: Cash and Bank accounts with `openingBalance` and transactionally maintained `currentBalance`.
 2. **`expensecategories` (`ExpenseCategoryModel`)**: Configurable categories mapped to cost groups (`seeds`, `fertilizers`, `pesticides`, `labour`, `machinery`, `fuel`, `irrigation`, `utilities`, `transport`, `land_lease`, `other`).
 3. **`financialtransactions` (`FinancialTransactionModel`)**: Auditable inflow/outflow ledger with optional `farmId`, `plotId`, `cultivationCycleId`, `supplierId`, `customerId`, `purchaseOrderId`, `invoiceId`, and unique partial `{ organizationId, sourceType, sourceId }` deduplication index.
+
+
+---
+
+## Phase 10 Collections (`src/modules/notifications/models/` & `src/modules/integrations/models/`)
+
+> **Audit Extension (`auditlogs`)**: Extended `resourceType` enum with `"notification" | "integration" | "job"`.
+
+### 1. `notifications` (`NotificationModel`)
+- **Fields**: `organizationId`, `recipientUserId`, `category`, `priority` (`low | medium | high | critical`), `title`, `message`, `actionUrl`, `isRead`, `readAt`, `dedupeKey`, `channels[]` (`in_app | email | whatsapp | sms`), `deliveryRecords[]` (`channel`, `provider`, `status`, `externalMessageId`, `error`, `attemptedAt`), `metadata`.
+- **Indexes**: Unique partial `{ organizationId: 1, recipientUserId: 1, dedupeKey: 1 }` where `dedupeKey` is a string and `deletedAt: null`; `{ organizationId: 1, recipientUserId: 1, isRead: 1, createdAt: -1 }`.
+
+### 2. `notificationpreferences` (`NotificationPreferenceModel`)
+- **Fields**: `organizationId`, `userId`, `inAppEnabled`, `emailEnabled`, `whatsappEnabled`, `smsEnabled`, `categoryOverrides`, `quietHoursStart`, `quietHoursEnd`.
+- **Indexes**: Unique partial `{ organizationId: 1, userId: 1 }` where `{ deletedAt: null }`.
+
+### 3. `integrationconfigs` (`IntegrationConfigModel`)
+- **Fields**: `organizationId`, `integrationType` (`email | whatsapp | sms | weather | storage`), `providerKey`, `displayName`, `isEnabled`, `config` (non-secret settings only; secret-like keys stripped server-side), `lastTestedAt`, `lastTestStatus`, `lastTestMessage`.
+- **Indexes**: Unique partial `{ organizationId: 1, integrationType: 1 }` where `{ deletedAt: null }`.
+
+### 4. `backgroundjobs` (`BackgroundJobModel`)
+- **Fields**: `organizationId`, `jobType` (`low_stock_alerts | expiry_alerts | task_deadline_reminders | harvest_reminders | irrigation_reminders | payment_reminders | periodic_report | notification_dispatch`), `status` (`queued | running | completed | failed`), `scheduledFor`, `startedAt`, `completedAt`, `lockedBy`, `lockedAt`, `attempts`, `maxAttempts`, `payload`, `dedupeKey`, `resultSummary`, `lastError`.
+- **Indexes**: `{ status: 1, scheduledFor: 1 }`, `{ organizationId: 1, jobType: 1, createdAt: -1 }`.

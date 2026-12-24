@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
+  Bell,
   Building2,
   LogOut,
   Menu,
@@ -39,6 +41,26 @@ export function AppNavbar({
   sessionUser: AuthSessionUser;
   onOpenMobileMenu: () => void;
 }) {
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!sessionUser.activeOrganizationId) return;
+    let cancelled = false;
+    fetch("/api/notifications?limit=1")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (cancelled || !payload) return;
+        const count = Number(payload?.data?.unreadCount ?? 0);
+        if (!Number.isNaN(count)) setUnreadCount(count);
+      })
+      .catch(() => {
+        // Non-blocking navbar badge check
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionUser.activeOrganizationId]);
+
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b bg-background/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
       <div className="flex items-center gap-3">
@@ -73,6 +95,22 @@ export function AppNavbar({
       </div>
 
       <div className="flex items-center gap-2.5">
+        <Link
+          href="/notifications"
+          aria-label="Notifications"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "icon-sm" }),
+            "relative"
+          )}
+        >
+          <Bell className="size-4" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
+        </Link>
+
         <Link
           href="/organizations/new"
           className={cn(

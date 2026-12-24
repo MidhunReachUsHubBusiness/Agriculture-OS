@@ -255,3 +255,23 @@ All Phase 5 routes require an authenticated organization session (`requireOrgani
 | `POST /api/finance/transfers` | `finance.manage` | Atomic internal cash/bank account transfer |
 | `GET / POST /api/finance/categories` | `finance.view` / `finance.manage` | List & create expense categories |
 | `GET / POST /api/finance/transactions` | `finance.view` / `finance.manage` | List & record auditable income/expense/payment transactions (deduplicated by `sourceType` + `sourceId`) |
+
+
+---
+
+## Phase 10 Endpoints — Notifications, Integrations & Scheduled Jobs
+
+| Method & Path | Auth / Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/notifications` | Authenticated org member | List current user's notifications & unread count (`unreadOnly`, `category`, `limit`) |
+| `POST /api/notifications` | `organization.manage` | Dispatch notification across enabled channels with dedupe & delivery tracking |
+| `PATCH /api/notifications/[id]/read` | Recipient only | Mark single notification as read |
+| `POST /api/notifications/mark-all-read` | Authenticated org member | Mark all unread notifications for current user as read |
+| `GET /api/notifications/preferences` | Authenticated org member | Fetch user notification channel preferences & category overrides |
+| `PUT /api/notifications/preferences` | Authenticated org member | Update user notification channel preferences & quiet hours |
+| `GET /api/integrations` | `organization.view` | List integration statuses, active env providers & required env var names (no secrets) |
+| `PUT /api/integrations` | `organization.manage` | Update non-secret integration config (strips secret-like keys automatically) |
+| `GET /api/integrations/weather` | `organization.view` | Fetch current weather snapshot via configured `WEATHER_PROVIDER` |
+| `GET /api/jobs` | `organization.manage` | List persistent background job queue history |
+| `POST /api/jobs` | `organization.manage` | Enqueue a persistent background job (`low_stock_alerts`, `expiry_alerts`, etc.) |
+| `POST /api/jobs/run` | `Bearer $CRON_SECRET` OR `organization.manage` | Atomically claim and execute due background jobs with retry/backoff |
