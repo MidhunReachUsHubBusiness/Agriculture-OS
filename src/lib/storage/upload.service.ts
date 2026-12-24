@@ -5,6 +5,7 @@ import { getEnv, isStorageConfigured } from "@/lib/env";
 import {
   ConfigurationError,
   ForbiddenError,
+  StorageUploadError,
   ValidationError,
 } from "@/lib/utils/errors";
 
@@ -298,42 +299,103 @@ export async function uploadTenantAsset(
     const folder = `agricore/organizations/${organizationId}/${safeFolder}`;
     const resourceType: "image" | "raw" =
       file.mimeType === "application/pdf" ? "raw" : "image";
+    const dataUri = `data:${file.mimeType};base64,${file.buffer.toString("base64")}`;
 
-    const uploadResult = await new Promise<{
-      secure_url: string;
-      public_id: string;
-    }>((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        {
-          folder,
-          public_id: uniqueName,
-          resource_type: resourceType,
-          overwrite: false,
-          unique_filename: true,
-          ...(resourceType === "image"
-            ? {
-                allowed_formats: ["jpg", "jpeg", "png", "webp"],
-                transformation: [{ quality: "auto", fetch_format: "auto" }],
-              }
-            : { allowed_formats: ["pdf"] }),
-        },
-        (error, result) => {
-          if (error || !result?.secure_url || !result?.public_id) {
-            reject(
-              error instanceof Error
-                ? error
-                : new Error("Cloudinary upload failed")
-            );
-            return;
+    const uploadOptions = {
+      folder,
+      public_id: uniqueName,
+      resource_type: resourceType,
+      overwrite: false,
+      ...(resourceType === "image"
+        ? { allowed_formats: ["jpg", "jpeg", "png", "webp"] }
+        : { allowed_formats: ["pdf"] }),
+    };
+
+    const runUpload = async (attempt: number) => {
+      try {
+        return await cloudinary.uploader.upload(dataUri, uploadOptions);
+      } catch (error) {
+        const errObj = error as
+          | { message?: string; http_code?: number; name?: string; code?: string }
+          | undefined;
+        const msg = errObj?.message ?? "";
+        const isTransient =
+          attempt === 0 &&
+          !errObj?.http_code &&
+          /ECONNRESET|ETIMEDOUT|EPIPE|socket hang up/i.test(msg);
+
+        if (isTransient) {
+          return runUpload(attempt + 1);
+        }
+
+        const httpCode = errObj?.http_code;
+        const rawMessage = msg || "Unknown Cloudinary error";
+
+        // Structured server log — never logs API key, secret, or signature
+        console.error("[STORAGE_UPLOAD_ERROR]", {
+          provider: "cloudinary",
+          operation: "upload",
+          organizationId,
+          resourceType,
+          httpCode: httpCode ?? null,
+          errorName: errObj?.name ?? null,
+          message: rawMessage,
+        });
+
+        if (httpCode === 401) {
+          throw new StorageUploadError(
+            "Cloudinary authentication failed. Please verify the API credentials.",
+            {
+              statusCode: 502,
+              code: "CLOUDINARY_AUTH_FAILED",
+              cause: error,
+            }
+          );
+        }
+
+        if (httpCode === 403) {
+          throw new StorageUploadError(
+            "Cloudinary rejected the upload due to missing permissions. Please verify the API key has upload/create permissions in the Cloudinary dashboard.",
+            {
+              statusCode: 403,
+              code: "CLOUDINARY_PERMISSION_DENIED",
+              cause: error,
+            }
+          );
+        }
+
+        if (isTransient || /ECONNRESET|ETIMEDOUT|EPIPE|socket hang up/i.test(rawMessage)) {
+          throw new StorageUploadError(
+            "Network connection to Cloudinary was reset. Please retry the upload.",
+            {
+              statusCode: 503,
+              code: "CLOUDINARY_NETWORK_ERROR",
+              cause: error,
+            }
+          );
+        }
+
+        throw new StorageUploadError(
+          "Cloudinary rejected the upload. Please verify the storage configuration.",
+          {
+            statusCode: 502,
+            code: "CLOUDINARY_UPLOAD_FAILED",
+            cause: error,
           }
-          resolve({
-            secure_url: result.secure_url,
-            public_id: result.public_id,
-          });
+        );
+      }
+    };
+
+    const uploadResult = await runUpload(0);
+    if (!uploadResult?.secure_url || !uploadResult?.public_id) {
+      throw new StorageUploadError(
+        "Cloudinary upload did not return a valid asset URL.",
+        {
+          statusCode: 502,
+          code: "CLOUDINARY_UPLOAD_FAILED",
         }
       );
-      stream.end(file.buffer);
-    });
+    }
 
     return {
       url: uploadResult.secure_url,

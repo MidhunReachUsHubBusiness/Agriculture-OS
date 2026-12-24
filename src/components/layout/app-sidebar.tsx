@@ -332,12 +332,6 @@ export function AppSidebar({
         })}
       </nav>
 
-      <div className="border-t border-sidebar-border px-4 py-3 text-xs text-muted-foreground">
-        <div className="flex items-center justify-between">
-          <span>Phase 3 — Crops & Cultivation</span>
-          <span className="font-mono text-[11px]">v{APP_CONFIG.version}</span>
-        </div>
-      </div>
     </aside>
   );
 }

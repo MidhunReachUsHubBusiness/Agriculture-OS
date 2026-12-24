@@ -80,3 +80,20 @@ export class ConfigurationError extends AppError {
     });
   }
 }
+
+export class StorageUploadError extends AppError {
+  constructor(
+    message = "File storage rejected the upload. Please verify storage configuration.",
+    options: {
+      statusCode?: number;
+      code?: string;
+      cause?: unknown;
+    } = {}
+  ) {
+    super(message, {
+      statusCode: options.statusCode ?? 502,
+      code: options.code ?? "STORAGE_UPLOAD_FAILED",
+      cause: options.cause,
+    });
+  }
+}
