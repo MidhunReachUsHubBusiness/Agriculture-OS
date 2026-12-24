@@ -8,7 +8,12 @@ import { OrganizationModel } from "../modules/organizations/models/organization.
 import { RoleModel } from "../modules/organizations/models/role.model";
 import { MembershipModel } from "../modules/organizations/models/membership.model";
 import { createOrganization } from "../modules/organizations/services/organization.service";
-import { hashPassword } from "../modules/auth/utils/crypto";
+import { FarmModel } from "../modules/farms/models/farm.model";
+import { PlotModel } from "../modules/farms/models/plot.model";
+import { SoilRecordModel } from "../modules/farms/models/soil-record.model";
+import { WaterSourceModel } from "../modules/farms/models/water-source.model";
+import { LandDocumentModel } from "../modules/farms/models/land-document.model";
+import { toHectares } from "../modules/farms/utils/area";
 
 function loadEnvLocalIfPresent() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -98,6 +103,186 @@ async function ensureMembership(
   });
 }
 
+async function seedFarmAssets(params: {
+  organizationId: mongoose.Types.ObjectId;
+  managerMembershipId: mongoose.Types.ObjectId;
+  managerUserId: mongoose.Types.ObjectId;
+  createdBy: mongoose.Types.ObjectId;
+  code: string;
+  name: string;
+  city: string;
+  state: string;
+  totalHectares: number;
+}) {
+  let farm = await FarmModel.findOne({
+    organizationId: params.organizationId,
+    code: params.code,
+    deletedAt: null,
+  });
+
+  if (!farm) {
+    farm = await FarmModel.create({
+      organizationId: params.organizationId,
+      name: params.name,
+      code: params.code,
+      farmType: "crop",
+      status: "active",
+      totalArea: { value: params.totalHectares, unit: "hectares" },
+      totalAreaHectares: toHectares(params.totalHectares, "hectares"),
+      location: {
+        addressLine1: "480 Orchard Ridge Road",
+        city: params.city,
+        state: params.state,
+        country: "United States",
+        climateZone: "Mediterranean / Temperate",
+        coordinates: { latitude: 36.7378, longitude: -119.7871 },
+      },
+      managerMembershipId: params.managerMembershipId,
+      managerUserId: params.managerUserId,
+      ownership: {
+        type: "owned",
+        ownerEntityName: "Green Valley Holdings LLC",
+        currency: "USD",
+      },
+      createdBy: params.createdBy,
+      updatedBy: params.createdBy,
+    });
+  }
+
+  const existingPlot = await PlotModel.findOne({
+    organizationId: params.organizationId,
+    farmId: farm._id,
+    code: `${params.code}-P1`,
+    deletedAt: null,
+  });
+
+  const plot =
+    existingPlot ??
+    (await PlotModel.create({
+      organizationId: params.organizationId,
+      farmId: farm._id,
+      name: `${params.name} - North Block`,
+      code: `${params.code}-P1`,
+      area: { value: 45, unit: "hectares" },
+      areaHectares: toHectares(45, "hectares"),
+      soilType: "loam",
+      status: "available",
+      irrigationType: "drip",
+      gpsCenter: { latitude: 36.7401, longitude: -119.789 },
+      boundaries: {
+        description: "North irrigation perimeter along canal road",
+        shapeType: "rectangle",
+        coordinates: [
+          { lat: 36.741, lng: -119.791 },
+          { lat: 36.741, lng: -119.787 },
+          { lat: 36.739, lng: -119.787 },
+          { lat: 36.739, lng: -119.791 },
+        ],
+        elevationMeters: 92,
+        slopePercent: 1.5,
+      },
+      ownership: { type: "owned" },
+      utilizationHistory: [
+        {
+          periodLabel: "2026 Spring Cycle",
+          usageType: "soil_restoration",
+          cropOrActivity: "Cover Crop (Crimson Clover)",
+          startedAt: new Date("2026-02-01"),
+          endedAt: new Date("2026-05-15"),
+          yieldSummary: "Biomass incorporated (+0.4% SOM)",
+          recordedBy: params.createdBy,
+          recordedAt: new Date(),
+        },
+      ],
+      createdBy: params.createdBy,
+      updatedBy: params.createdBy,
+    }));
+
+  const soilCount = await SoilRecordModel.countDocuments({
+    organizationId: params.organizationId,
+    farmId: farm._id,
+    deletedAt: null,
+  });
+  if (soilCount === 0) {
+    await SoilRecordModel.create({
+      organizationId: params.organizationId,
+      farmId: farm._id,
+      plotId: plot._id,
+      testedAt: new Date("2026-04-10"),
+      sampleCode: `${params.code}-SOIL-01`,
+      labName: "Valley Agronomy Labs",
+      sampleDepthCm: 30,
+      soilType: "loam",
+      phLevel: 6.6,
+      organicMatterPercent: 3.4,
+      fertility: {
+        nitrogenPpm: 42,
+        phosphorusPpm: 36,
+        potassiumPpm: 185,
+        cec: 16.5,
+        ecDsM: 0.7,
+        moisturePercent: 24,
+        fertilityRating: "optimal",
+      },
+      recommendations: "Maintain balanced drip fertigation prior to planting.",
+      createdBy: params.createdBy,
+      updatedBy: params.createdBy,
+    });
+  }
+
+  const waterCount = await WaterSourceModel.countDocuments({
+    organizationId: params.organizationId,
+    farmId: farm._id,
+    deletedAt: null,
+  });
+  if (waterCount === 0) {
+    await WaterSourceModel.create({
+      organizationId: params.organizationId,
+      farmId: farm._id,
+      plotIds: [plot._id],
+      name: "North Borewell Station #1",
+      sourceType: "borewell",
+      status: "operational",
+      capacity: { value: 2500, unit: "cubic_meters" },
+      flowRate: { value: 420, unit: "lpm" },
+      waterQuality: {
+        ph: 7.1,
+        tdsPpm: 310,
+        salinityStatus: "fresh",
+        lastTestedAt: new Date("2026-05-01"),
+      },
+      gpsLocation: { latitude: 36.7405, longitude: -119.7885 },
+      permitNumber: "WTR-CA-8812",
+      createdBy: params.createdBy,
+      updatedBy: params.createdBy,
+    });
+  }
+
+  const docCount = await LandDocumentModel.countDocuments({
+    organizationId: params.organizationId,
+    farmId: farm._id,
+    deletedAt: null,
+  });
+  if (docCount === 0) {
+    await LandDocumentModel.create({
+      organizationId: params.organizationId,
+      farmId: farm._id,
+      plotId: plot._id,
+      title: `${params.name} Topographic Survey`,
+      category: "survey_map",
+      file: {
+        url: "https://example.com/documents/sample-survey-map.pdf",
+        provider: "external",
+        mimeType: "application/pdf",
+        originalFilename: "sample-survey-map.pdf",
+      },
+      issuedAt: new Date("2026-01-15"),
+      createdBy: params.createdBy,
+      updatedBy: params.createdBy,
+    });
+  }
+}
+
 async function main() {
   loadEnvLocalIfPresent();
 
@@ -109,8 +294,6 @@ async function main() {
   }
 
   const defaultDevPassword = "AgriSeed!2026";
-  // Ensure password meets hash format if creating directly
-  await hashPassword(defaultDevPassword);
 
   const owner = await ensureUser({
     name: "Elena Rostova",
@@ -140,7 +323,8 @@ async function main() {
     businessType: "commercial_farm",
     registrationNumber: "AGR-2026-001",
     taxId: "US-94-3328104",
-    description: "Multi-crop commercial estates focused on grain, horticulture, and cold-chain storage.",
+    description:
+      "Multi-crop commercial estates focused on grain, horticulture, and cold-chain storage.",
     contact: {
       email: "operations@greenvalley.dev",
       phone: "+1-555-0148",
@@ -170,7 +354,8 @@ async function main() {
     legalName: "Sunrise Growers Cooperative Ltd.",
     businessType: "cooperative",
     registrationNumber: "COOP-2026-044",
-    description: "Regional grower cooperative pooling inputs, harvest storage, and wholesale distribution.",
+    description:
+      "Regional grower cooperative pooling inputs, harvest storage, and wholesale distribution.",
     contact: {
       email: "hello@sunrisecoop.dev",
       phone: "+1-555-0192",
@@ -193,10 +378,41 @@ async function main() {
     },
   });
 
-  await ensureMembership(org1._id, farmManager._id, "farm-manager");
+  const fmOrg1Membership = await ensureMembership(
+    org1._id,
+    farmManager._id,
+    "farm-manager"
+  );
   await ensureMembership(org1._id, accountant._id, "accountant");
-  // Give owner a second membership in org2 to demonstrate multi-org switching
-  await ensureMembership(org2._id, owner._id, "admin");
+  const ownerOrg2Membership = await ensureMembership(
+    org2._id,
+    owner._id,
+    "admin"
+  );
+
+  await seedFarmAssets({
+    organizationId: org1._id,
+    managerMembershipId: fmOrg1Membership._id,
+    managerUserId: farmManager._id,
+    createdBy: owner._id,
+    code: "GVE-NORTH",
+    name: "North Valley Estate",
+    city: "Fresno",
+    state: "CA",
+    totalHectares: 150,
+  });
+
+  await seedFarmAssets({
+    organizationId: org2._id,
+    managerMembershipId: ownerOrg2Membership._id,
+    managerUserId: owner._id,
+    createdBy: farmManager._id,
+    code: "SAC-EAST",
+    name: "Sunrise Prairie Block",
+    city: "Des Moines",
+    state: "IA",
+    totalHectares: 220,
+  });
 
   await UserModel.updateOne(
     { _id: owner._id },
@@ -211,12 +427,13 @@ async function main() {
     { $set: { activeOrganizationId: org1._id } }
   );
 
-  console.info("Seed completed successfully:");
+  console.info("Seed completed successfully (Phases 1 & 2):");
   console.info("  Organizations: Green Valley Estates, Sunrise Agro Cooperative");
+  console.info("  Farms, Plots, Soil Records, Water Sources & Land Documents seeded.");
   console.info("  Demo Users (password: AgriSeed!2026):");
-  console.info("    - owner@greenvalley.dev (Owner in Org 1, Admin in Org 2)");
-  console.info("    - manager@greenvalley.dev (Farm Manager in Org 1, Owner in Org 2)");
-  console.info("    - finance@greenvalley.dev (Accountant in Org 1)");
+  console.info("    - owner@greenvalley.dev");
+  console.info("    - manager@greenvalley.dev");
+  console.info("    - finance@greenvalley.dev");
 }
 
 main()

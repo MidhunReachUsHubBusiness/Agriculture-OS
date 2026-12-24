@@ -4,6 +4,7 @@ import {
   Building2,
   KeyRound,
   Mail,
+  MapPin,
   Plus,
   ShieldCheck,
   Users,
@@ -191,6 +192,15 @@ export default async function DashboardOverviewPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2.5 sm:grid-cols-2">
+            {hasPermission(sessionUser.permissions, "farms.view") && (
+              <Link
+                href="/farms"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <MapPin className="size-4" />
+                Farm & Land Dashboard
+              </Link>
+            )}
             {hasPermission(sessionUser.permissions, "organization.view") && (
               <Link
                 href="/settings/organization"

@@ -5,11 +5,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
+  BarChart3,
   Building2,
   Check,
   ChevronsUpDown,
+  Droplets,
   FileText,
+  FlaskConical,
   Landmark,
+  Layers,
   LayoutDashboard,
   Mail,
   Map,
@@ -49,6 +53,10 @@ const NAV_ICON_MAP: Record<ErpNavItem["iconName"], typeof LayoutDashboard> = {
   "file-text": FileText,
   "user-circle": UserCircle,
   map: Map,
+  layers: Layers,
+  "flask-conical": FlaskConical,
+  droplets: Droplets,
+  "bar-chart-3": BarChart3,
   sprout: Sprout,
   package: Package,
   wheat: Wheat,
@@ -223,11 +231,12 @@ export function AppSidebar({
               <ul className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = NAV_ICON_MAP[item.iconName];
+                  const isExactOnly =
+                    item.href === "/dashboard" || item.href === "/farms";
                   const isActive =
                     !item.disabled &&
                     (pathname === item.href ||
-                      (item.href !== "/dashboard" &&
-                        pathname.startsWith(`${item.href}/`)));
+                      (!isExactOnly && pathname.startsWith(`${item.href}/`)));
 
                   if (item.disabled) {
                     return (
@@ -286,7 +295,7 @@ export function AppSidebar({
 
       <div className="border-t border-sidebar-border px-4 py-3 text-xs text-muted-foreground">
         <div className="flex items-center justify-between">
-          <span>Phase 1 — Auth & Orgs</span>
+          <span>Phase 2 — Farms & Land</span>
           <span className="font-mono text-[11px]">v{APP_CONFIG.version}</span>
         </div>
       </div>

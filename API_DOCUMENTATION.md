@@ -4,55 +4,42 @@ All Next.js App Router API routes return the standardized envelope `{ success, d
 
 ---
 
-## Health & Diagnostics
-
-- **`GET /api/health`** — Public runtime and MongoDB connectivity check (`200 OK` or `503` if configured DB fails).
-
----
-
-## Authentication & User Profile
-
-| Method & Path | Auth / Permission | Purpose |
-| :--- | :--- | :--- |
-| `POST /api/auth/[...nextauth]` / `GET` | Public | Auth.js Credentials login, logout, and session endpoints |
-| `POST /api/auth/register` | Public | Register a new user account with scrypt password hashing |
-| `POST /api/auth/forgot-password` | Public | Issue 1-hour SHA-256 hashed password reset token (non-enumerating) |
-| `POST /api/auth/reset-password` | Public | Reset password using valid unexpired token |
-| `GET /api/profile` | Authenticated | Fetch authenticated user's profile |
-| `PATCH /api/profile` | Authenticated | Update name, phone, job title, and avatar URL |
-| `POST /api/profile/password` | Authenticated | Verify current password and update to a new password |
+## Phase 0 & Phase 1 Endpoints
+- `GET /api/health`
+- `/api/auth/*` (`[...nextauth]`, `register`, `forgot-password`, `reset-password`)
+- `/api/profile`, `/api/profile/password`
+- `/api/organizations`, `/api/organizations/current`, `/api/organizations/switch`
+- `/api/memberships`, `/api/memberships/[id]`, `/api/memberships/[id]/suspend`, `/api/memberships/[id]/reactivate`
+- `/api/roles`, `/api/roles/[id]`
+- `/api/invitations`, `/api/invitations/[id]`, `/api/invitations/preview`, `/api/invitations/accept`
+- `/api/audit-logs`, `/api/uploads/logo`
 
 ---
 
-## Organizations & Workspace Switching
+## Phase 2 Endpoints — Farm & Land Management
 
-| Method & Path | Auth / Permission | Purpose |
+| Method & Path | Permission | Purpose |
 | :--- | :--- | :--- |
-| `GET /api/organizations` | Authenticated | List all organizations and memberships for current user |
-| `POST /api/organizations` | Authenticated | Create an organization, seed 9 initial roles, assign Owner membership |
-| `GET /api/organizations/current` | `organization.view` | Retrieve active organization profile, address, logo, and preferences |
-| `PATCH /api/organizations/current` | `organization.manage` | Update active organization profile, contact, address, logo, preferences |
-| `POST /api/organizations/switch` | Active Membership | Switch active organization workspace (blocks non-members/suspended) |
-| `POST /api/uploads/logo` | `organization.manage` | Validate magic bytes (PNG/JPEG/WEBP <= 2 MB) & upload to S3 or Cloudinary |
-
----
-
-## Memberships, Roles, Invitations & Audit Logs
-
-| Method & Path | Auth / Permission | Purpose |
-| :--- | :--- | :--- |
-| `GET /api/memberships` | `users.view` | Paginated member listing scoped to active organization |
-| `PATCH /api/memberships/[id]` | `users.manage` | Assign a role within the same organization (protects last owner) |
-| `POST /api/memberships/[id]/suspend` | `users.manage` | Suspend member access within active organization |
-| `POST /api/memberships/[id]/reactivate` | `users.manage` | Reactivate suspended membership |
-| `DELETE /api/memberships/[id]` | `users.manage` | Soft-remove membership (blocks self-removal & last owner) |
-| `GET /api/roles` | `roles.view` | List organization roles with member counts |
-| `POST /api/roles` | `roles.manage` | Create custom role with explicit granular permissions |
-| `PATCH /api/roles/[id]` | `roles.manage` | Update role metadata and granular permissions |
-| `DELETE /api/roles/[id]` | `roles.manage` | Soft-delete unassigned custom role (blocks system/owner roles) |
-| `GET /api/invitations` | `invitations.view` | List organization invitations (auto-expires stale pending tokens) |
-| `POST /api/invitations` | `invitations.manage` | Issue 7-day hashed invitation link for a role in active organization |
-| `DELETE /api/invitations/[id]` | `invitations.manage` | Revoke a pending invitation |
-| `GET /api/invitations/preview?token=...` | Public | Safely preview invited organization, role, and email |
-| `POST /api/invitations/accept` | Authenticated (email match) | Accept invitation and join organization transactionally |
-| `GET /api/audit-logs` | `audit.view` | Paginated audit log feed scoped strictly to active organization |
+| `GET /api/farms` | `farms.view` | Paginated farm listing with search, status/type filters, sorting & plot allocation stats |
+| `POST /api/farms` | `farms.create` | Register a farm with area, location/GPS, manager assignment, and ownership/lease info |
+| `GET /api/farms/[id]` | `farms.view` | Fetch farm details with plot capacity utilization & manager metadata |
+| `PATCH /api/farms/[id]` | `farms.update` | Update farm details (blocks shrinking below allocated plots) |
+| `DELETE /api/farms/[id]` | `farms.delete` | Soft-delete farm (blocks with `409` if plots, soil records, water sources, or documents exist) |
+| `GET /api/farms/stats` | `farms.view` | Aggregated farm, plot capacity, soil type, ownership, and water source metrics |
+| `GET /api/plots` | `farms.view` | Paginated plot listing filtered by `farmId`, `status`, `soilType`, `search` |
+| `POST /api/plots` | `farms.create` | Create a plot inside a parent farm (enforces remaining farm area capacity) |
+| `GET /api/plots/[id]` | `farms.view` | Fetch plot details, boundaries, GPS, and utilization history |
+| `PATCH /api/plots/[id]` | `farms.update` | Update plot metadata, status, boundaries, or capacity |
+| `DELETE /api/plots/[id]` | `farms.delete` | Soft-delete plot (blocks if cultivated or linked to soil/water/document records) |
+| `POST /api/plots/[id]/utilization` | `farms.update` | Append a plot utilization history entry |
+| `GET /api/soil-records` | `farms.view` | Paginated soil test & fertility listing filtered by `farmId`, `plotId`, `fertilityRating` |
+| `POST /api/soil-records` | `farms.create` | Record soil testing & NPK/pH fertility history |
+| `DELETE /api/soil-records/[id]` | `farms.delete` | Soft-delete a soil record |
+| `GET /api/water-sources` | `farms.view` | Paginated water sources filtered by `farmId`, `sourceType`, `status` |
+| `POST /api/water-sources` | `farms.create` | Register water source with capacity, flow rate, salinity, and plot links |
+| `PATCH /api/water-sources/[id]` | `farms.update` | Update water source configuration or operational status |
+| `DELETE /api/water-sources/[id]` | `farms.delete` | Soft-delete a water source |
+| `GET /api/land-documents` | `farms.view` | List farm/plot documents and field images |
+| `POST /api/land-documents` | `farms.create` | Attach uploaded or external document/image metadata to a farm or plot |
+| `DELETE /api/land-documents/[id]` | `farms.delete` | Soft-delete a land document |
+| `POST /api/uploads/land-asset` | `farms.create` | Validate magic bytes (PNG/JPEG/WEBP/PDF <= 10 MB) and upload to S3 or Cloudinary |

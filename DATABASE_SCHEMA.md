@@ -1,54 +1,43 @@
 # Database Schema & Mongoose Conventions
 
-## Connection & Transaction Conventions
-
-Implemented in `src/lib/db/connection.ts` and `src/lib/db/base-schema.ts`:
-- `connectToDatabase()` maintains a serverless-safe cached Mongoose connection.
-- `withTransaction(work)` wraps multi-document workflows (organization creation + 9 default roles + owner membership; invitation acceptance + membership activation + active organization update) in a Mongoose transaction on replica sets / MongoDB Atlas.
-- Tenant-owned collections use `createTenantSchema()` enforcing immutable indexed `organizationId`, `timestamps: true`, `createdBy`/`updatedBy`/`deletedAt`, and leading `organizationId` compound indexes.
+All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()` (`src/lib/db/base-schema.ts`), enforcing mandatory immutable `organizationId`, `timestamps: true`, `createdBy`/`updatedBy`/`deletedAt`, and leading `{ organizationId: 1, ... }` compound indexes.
 
 ---
 
 ## Phase 1 Collections
+- `users` (`UserModel`)
+- `organizations` (`OrganizationModel`)
+- `roles` (`RoleModel`)
+- `memberships` (`MembershipModel`)
+- `invitations` (`InvitationModel`)
+- `auditlogs` (`AuditLogModel`)
 
-### 1. `users` (`UserModel` — `src/modules/auth/models/user.model.ts`)
-- **Fields**: `name`, `email` (lowercase), `passwordHash` (`select: false`), `phone`, `jobTitle`, `avatarUrl`, `status` (`active | suspended`), `activeOrganizationId` (ref `Organization`), `passwordResetTokenHash` (`select: false`), `passwordResetExpiresAt` (`select: false`), `lastLoginAt`, `emailVerifiedAt`, plus audit/timestamp fields.
-- **Indexes**:
-  - Unique partial index `{ email: 1 }` where `{ deletedAt: null }`
-  - Sparse index `{ passwordResetTokenHash: 1 }`
+---
 
-### 2. `organizations` (`OrganizationModel` — `src/modules/organizations/models/organization.model.ts`)
-- **Fields**: `name`, `slug`, `legalName`, `businessType`, `registrationNumber`, `taxId`, `description`, `contact` (`email`, `phone`, `website`), `address` (`line1`, `line2`, `city`, `state`, `postalCode`, `country`), `logo` (`url`, `key`, `provider`), `preferences` (`currency`, `timezone`, `areaUnit`, `weightUnit`, `fiscalYearStartMonth`, `dateFormat`), `status` (`active | archived`), `ownerId` (ref `User`).
-- **Indexes**:
-  - Unique partial index `{ slug: 1 }` where `{ deletedAt: null }`
-  - `{ ownerId: 1, status: 1 }`
+## Phase 2 Collections (`src/modules/farms/models/`)
 
-### 3. `roles` (`RoleModel` — `src/modules/organizations/models/role.model.ts`)
-- **Tenant-Scoped**: `organizationId` (required, immutable, indexed).
-- **Fields**: `name`, `slug`, `description`, `permissions` (`Permission[]`), `isSystem`, `isOwnerRole`.
-- **Seeded Initial Roles per Organization**:
-  `Organization Owner`, `Admin`, `Farm Manager`, `Agriculture Supervisor`, `Field Worker`, `Inventory Manager`, `Accountant`, `Sales Manager`, `Warehouse Manager`.
+### 1. `farms` (`FarmModel` — `farm.model.ts`)
+- **Fields**: `organizationId`, `name`, `code`, `farmType` (`crop | horticulture | greenhouse | mixed | orchard | livestock`), `status` (`active | inactive | fallow | archived`), `totalArea` (`value`, `unit`), `totalAreaHectares`, `location` (`addressLine1/2`, `city`, `state`, `postalCode`, `country`, `climateZone`, `coordinates { latitude, longitude }`), `managerMembershipId`, `managerUserId`, `ownership` (`type`, `ownerEntityName`, `leaseProvider`, `leaseReference`, `leaseStartDate`, `leaseEndDate`, `annualLeaseCost`, `currency`), `coverImage`, `notes`.
 - **Indexes**:
-  - `{ organizationId: 1, createdAt: -1 }`, `{ organizationId: 1, deletedAt: 1 }`
-  - Unique partial `{ organizationId: 1, slug: 1 }` and `{ organizationId: 1, name: 1 }` where `{ deletedAt: null }`.
+  - Unique partial `{ organizationId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, status: 1, farmType: 1 }`
+  - `{ organizationId: 1, managerUserId: 1 }`
 
-### 4. `memberships` (`MembershipModel` — `src/modules/organizations/models/membership.model.ts`)
-- **Tenant-Scoped**: `organizationId` (required, immutable, indexed).
-- **Fields**: `userId` (ref `User`), `roleId` (ref `Role`), `status` (`active | suspended`), `joinedAt`, `suspendedAt`, `suspendedReason`, `invitedBy`.
+### 2. `plots` (`PlotModel` — `plot.model.ts`)
+- **Fields**: `organizationId`, `farmId` (ref `Farm`, required), `name`, `code`, `area` (`value`, `unit`), `areaHectares`, `soilType`, `status` (`available | cultivated | fallow | maintenance | retired`), `irrigationType`, `boundaries` (`description`, `shapeType`, `coordinates[]`, `elevationMeters`, `slopePercent`), `gpsCenter`, `ownership`, `utilizationHistory[]` (`periodLabel`, `usageType`, `cropOrActivity`, `startedAt`, `endedAt`, `yieldSummary`, `notes`, `recordedBy`, `recordedAt`), `notes`.
 - **Indexes**:
-  - Unique partial `{ organizationId: 1, userId: 1 }` where `{ deletedAt: null }`
-  - `{ userId: 1, status: 1, deletedAt: 1 }`
+  - Unique partial `{ organizationId: 1, farmId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, farmId: 1, status: 1 }`
+  - `{ organizationId: 1, soilType: 1 }`
 
-### 5. `invitations` (`InvitationModel` — `src/modules/organizations/models/invitation.model.ts`)
-- **Tenant-Scoped**: `organizationId` (required, immutable, indexed).
-- **Fields**: `email`, `roleId` (ref `Role`), `invitedBy` (ref `User`), `tokenHash` (`select: false`, SHA-256 hash), `status` (`pending | accepted | revoked | expired`), `expiresAt`, `acceptedAt`, `acceptedBy`.
-- **Indexes**:
-  - Unique `{ tokenHash: 1 }`
-  - `{ organizationId: 1, email: 1, status: 1 }`
+### 3. `soilrecords` (`SoilRecordModel` — `soil-record.model.ts`)
+- **Fields**: `organizationId`, `farmId` (ref `Farm`), `plotId` (ref `Plot`, nullable), `testedAt`, `sampleCode`, `labName`, `sampleDepthCm`, `soilType`, `phLevel`, `organicMatterPercent`, `fertility` (`nitrogenPpm`, `phosphorusPpm`, `potassiumPpm`, `cec`, `ecDsM`, `moisturePercent`, `fertilityRating`), `recommendations`, `notes`.
+- **Indexes**: `{ organizationId: 1, farmId: 1, testedAt: -1 }`, `{ organizationId: 1, plotId: 1, testedAt: -1 }`.
 
-### 6. `auditlogs` (`AuditLogModel` — `src/modules/auth/models/audit-log.model.ts`)
-- **Fields**: `organizationId` (nullable for user-level auth events), `actorUserId`, `actorEmail`, `action`, `resourceType`, `resourceId`, `metadata`, `ipAddress`, `userAgent`.
-- **Indexes**:
-  - `{ organizationId: 1, createdAt: -1 }`
-  - `{ actorUserId: 1, createdAt: -1 }`
-  - `{ organizationId: 1, action: 1, createdAt: -1 }`
+### 4. `watersources` (`WaterSourceModel` — `water-source.model.ts`)
+- **Fields**: `organizationId`, `farmId` (ref `Farm`), `plotIds[]` (ref `Plot`), `name`, `sourceType` (`borewell | river | canal | reservoir | rainwater_harvest | municipal | pond | spring`), `status` (`operational | seasonal | maintenance | depleted | decommissioned`), `capacity`, `flowRate`, `waterQuality` (`ph`, `tdsPpm`, `salinityStatus`, `lastTestedAt`), `gpsLocation`, `permitNumber`, `notes`.
+- **Indexes**: `{ organizationId: 1, farmId: 1, status: 1 }`, `{ organizationId: 1, sourceType: 1 }`.
+
+### 5. `landdocuments` (`LandDocumentModel` — `land-document.model.ts`)
+- **Fields**: `organizationId`, `farmId` (ref `Farm`), `plotId` (ref `Plot`, nullable), `title`, `category` (`deed | lease_agreement | survey_map | soil_report | water_permit | farm_photo | plot_photo | other`), `file` (`url`, `key`, `provider`, `mimeType`, `sizeBytes`, `originalFilename`), `issuedAt`, `expiresAt`, `notes`.
+- **Indexes**: `{ organizationId: 1, farmId: 1, category: 1 }`, `{ organizationId: 1, plotId: 1 }`.

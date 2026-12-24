@@ -12,6 +12,10 @@ export interface ErpNavItem {
     | "file-text"
     | "user-circle"
     | "map"
+    | "layers"
+    | "flask-conical"
+    | "droplets"
+    | "bar-chart-3"
     | "sprout"
     | "package"
     | "wheat"
@@ -44,6 +48,47 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
         title: "My Profile",
         href: "/profile",
         iconName: "user-circle",
+      },
+    ],
+  },
+  {
+    label: "Farm & Land Management",
+    items: [
+      {
+        title: "Farm Dashboard",
+        href: "/farms",
+        iconName: "map",
+        requiredPermission: "farms.view",
+      },
+      {
+        title: "Farms",
+        href: "/farms/list",
+        iconName: "building-2",
+        requiredPermission: "farms.view",
+      },
+      {
+        title: "Plots",
+        href: "/farms/plots",
+        iconName: "layers",
+        requiredPermission: "farms.view",
+      },
+      {
+        title: "Soil Records",
+        href: "/farms/soil-records",
+        iconName: "flask-conical",
+        requiredPermission: "farms.view",
+      },
+      {
+        title: "Water Sources",
+        href: "/farms/water-sources",
+        iconName: "droplets",
+        requiredPermission: "farms.view",
+      },
+      {
+        title: "Farm Reports",
+        href: "/farms/reports",
+        iconName: "bar-chart-3",
+        requiredPermission: "farms.view",
       },
     ],
   },
@@ -85,13 +130,6 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
   {
     label: "Operations Roadmap",
     items: [
-      {
-        title: "Farms & Plots",
-        href: "/dashboard",
-        iconName: "map",
-        badge: "Phase 2",
-        disabled: true,
-      },
       {
         title: "Crops & Cultivation",
         href: "/dashboard",

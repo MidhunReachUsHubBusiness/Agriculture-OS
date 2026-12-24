@@ -2,17 +2,26 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [0.3.0] - 2026-12-24 — Phase 2: Farm & Land Management
+
+### Added
+- **Database Models (`src/modules/farms/models/`)**: Implemented organization-scoped `FarmModel`, `PlotModel`, `SoilRecordModel`, `WaterSourceModel`, and `LandDocumentModel` with compound tenant indexes.
+- **Business Logic & Safeguards (`src/modules/farms/services/`)**:
+  - Area conversion (`acres` ↔ `hectares`) and strict plot capacity checks preventing plot totals from exceeding parent farm area or shrinking farms below allocated plots.
+  - Deletion safeguards blocking deletion of farms or cultivated/linked plots when dependent records exist.
+  - Cross-organization and cross-farm integrity checks across manager assignments, plots, soil tests, water sources, and documents.
+  - Plot utilization history appending (`POST /api/plots/[id]/utilization`) and farm/plot statistics aggregation.
+- **Storage & Upload Validation**: Extended `src/lib/storage/upload.service.ts` with magic-byte validated JPEG/PNG/WEBP/PDF uploads (`<= 10 MB`) via `/api/uploads/land-asset`.
+- **API Routes**: Added `/api/farms/*`, `/api/plots/*`, `/api/soil-records/*`, `/api/water-sources/*`, and `/api/land-documents/*`.
+- **UI Pages (`src/app/(dashboard)/farms/`)**: Built Farm Dashboard, Farm Listing, Create Farm, Farm Details, Plot Listing, Create Plot, Plot Details, Soil Records, Water Sources, and Farm Reports (with Recharts charts and CSV export).
+- **Seed & Tests**: Updated `src/scripts/seed.ts` with multi-tenant farm/land seed data and added `src/__tests__/phase2-farms.test.ts`.
+
 ## [0.2.0] - 2026-12-24 — Phase 1: Authentication & Organization Management
 
 ### Added
-- **Database Models**: Implemented `UserModel`, `OrganizationModel`, `RoleModel`, `MembershipModel`, `InvitationModel`, and `AuditLogModel` with strict `organizationId` isolation and compound indexes.
-- **Authentication & Security**: Wired Auth.js v5 Credentials provider (`src/lib/auth/auth.ts`, `auth.config.ts`), `scrypt` password hashing, SHA-256 opaque reset/invitation token generation (`src/modules/auth/utils/crypto.ts`), Next.js 16 `src/proxy.ts` route/API protection, and server-side live membership/permission resolution (`src/lib/auth/server-session.ts`).
-- **Granular RBAC**: Implemented 33 dot-notation permissions (`farms.view`, `farms.create`, `inventory.manage`, `users.manage`, etc.) and automated seeding of all 9 initial roles (`Organization Owner`, `Admin`, `Farm Manager`, `Agriculture Supervisor`, `Field Worker`, `Inventory Manager`, `Accountant`, `Sales Manager`, `Warehouse Manager`) on organization creation.
-- **Organization, Membership, Role & Invitation Workflows**: Implemented full backend services and API routes for registration, login/logout, forgot/reset password, profile & password updates, organization creation/settings/switching, S3/Cloudinary validated logo uploads (`/api/uploads/logo`), member role updates/suspension/reactivation/removal, custom role CRUD, invitation create/preview/accept/revoke, and tenant audit logs.
-- **UI Pages & Shell**: Added `/login`, `/register`, `/forgot-password`, `/reset-password`, `/invitations/accept`, `/organizations/new`, `/organizations/select`, `/settings/organization`, `/settings/users`, `/settings/roles`, `/settings/invitations`, `/settings/audit-logs`, `/profile`, and upgraded `AppSidebar` / `AppNavbar` with multi-org switcher and permission-gated navigation.
-- **Seed & Tests**: Added idempotent `src/scripts/seed.ts` (`npm run seed`) and `src/__tests__/phase1-auth-org.test.ts` verifying password hashing, initial role permissions, upload magic bytes, and cross-organization isolation.
+- Authentication, multi-organization management, memberships, 9 seeded roles + custom granular permissions, invitations, logo uploads, audit logging, and Phase 1 UI.
 
 ## [0.1.0] - 2026-12-24 — Phase 0: Project Foundation & Architecture
 
 ### Added
-- Initialized Next.js `16.5.3` App Router, TypeScript, Tailwind CSS v4, `shadcn/ui`, Mongoose foundation, Zod env/input validation, UI shell, initial pages, `/api/health`, Vitest suite, and foundational documentation.
+- Next.js `16.5.3` App Router, TypeScript, Tailwind CSS v4, `shadcn/ui`, Mongoose foundation, Zod env/input validation, UI shell, initial pages, `/api/health`, and Vitest suite.
