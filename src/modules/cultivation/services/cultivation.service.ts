@@ -627,7 +627,7 @@ export async function createCultivationCycle(
 
     await CultivationStageModel.create(
       stagePayloads,
-      session ? { session } : undefined
+      session ? { session, ordered: true } : undefined
     );
 
     return cycleDoc;

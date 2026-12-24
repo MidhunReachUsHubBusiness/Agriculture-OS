@@ -228,8 +228,12 @@ describe("Phase 11 — Agriculture ERP Dashboard & Analytics", () => {
         .mockResolvedValueOnce([{ total: 2000 }])
         .mockResolvedValueOnce([{ _id: "2026-11", total: 2000 }])
         .mockResolvedValueOnce([]);
-      vi.spyOn(FuelRecordModel, "aggregate").mockResolvedValue([{ total: 1500 }]);
-      vi.spyOn(MaintenanceRecordModel, "aggregate").mockResolvedValue([{ total: 500 }]);
+      vi.spyOn(FuelRecordModel, "aggregate")
+        .mockResolvedValueOnce([{ total: 1500 }])
+        .mockResolvedValueOnce([{ _id: "2026-11", total: 1500 }]);
+      vi.spyOn(MaintenanceRecordModel, "aggregate")
+        .mockResolvedValueOnce([{ total: 500 }])
+        .mockResolvedValueOnce([{ _id: "2026-11", total: 500 }]);
       vi.spyOn(CustomerModel, "aggregate").mockResolvedValue([{ total: 8000 }]);
       vi.spyOn(CustomerModel, "find").mockReturnValue(makeQueryMock([]) as never);
       vi.spyOn(SupplierModel, "aggregate").mockResolvedValue([{ total: 3000 }]);
@@ -255,6 +259,7 @@ describe("Phase 11 — Agriculture ERP Dashboard & Analytics", () => {
       expect(summary.kpis.overallProfitability).toBe(26000);
       expect(summary.kpis.profitMarginPercent).toBe(52);
       expect(summary.kpis.outstandingPayments).toBe(11000);
+      expect(summary.monthlyExpenses).toEqual([{ month: "2026-11", expenses: 24000 }]);
       expect(summary.warehousePerformance[0]?.utilizationPercent).toBe(50);
 
       const table = extractSectionTable(summary, "crop_production");

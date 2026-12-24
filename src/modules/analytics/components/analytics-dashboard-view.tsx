@@ -117,13 +117,26 @@ export function AnalyticsDashboardView({
 
   const [activeSection, setActiveSection] =
     useState<AnalyticsSection>("crop_production");
-  const [reportData, setReportData] = useState<ReportTablePayload | null>(null);
-  const [reportMeta, setReportMeta] = useState<ReportMeta>({
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportData, setReportData] = useState<ReportTablePayload | null>(() => ({
+    title: "Crop-wise Production Report",
+    section: "crop_production",
+    headers: ["Crop", "Expected (kg)", "Actual (kg)", "Net (kg)", "Loss (kg)", "Harvests"],
+    rows: initialSummary.cropProduction.slice(0, 10).map((r) => [
+      r.cropName,
+      r.expectedYieldKg,
+      r.actualYieldKg,
+      r.netYieldKg,
+      r.lossKg,
+      r.harvestCount,
+    ]),
+  }));
+  const [reportMeta, setReportMeta] = useState<ReportMeta>(() => ({
     page: 1,
     limit: 10,
-    total: 0,
-    totalPages: 1,
-  });
+    total: initialSummary.cropProduction.length,
+    totalPages: Math.max(1, Math.ceil(initialSummary.cropProduction.length / 10)),
+  }));
   const [loadingReport, setLoadingReport] = useState(false);
 
   function buildQueryParams(overrides?: Record<string, string | number>) {
@@ -173,6 +186,7 @@ export function AnalyticsDashboardView({
   async function loadReportSection(section: AnalyticsSection, page = 1) {
     setActiveSection(section);
     setLoadingReport(true);
+    setReportError(null);
     try {
       const qs = buildQueryParams({ section, page, limit: 10 });
       const res = await apiFetch<ReportTablePayload>(`/api/analytics/report?${qs}`);
@@ -187,7 +201,9 @@ export function AnalyticsDashboardView({
         });
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to load report");
+      const msg = err instanceof Error ? err.message : "Failed to load report";
+      setReportError(msg);
+      toast.error(msg);
     } finally {
       setLoadingReport(false);
     }
@@ -644,6 +660,11 @@ export function AnalyticsDashboardView({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {reportError && (
+            <div className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              {reportError}
+            </div>
+          )}
           {loadingReport ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
               Loading report rows...

@@ -242,7 +242,7 @@ export async function createOrganization(
 
     const createdRoles = await RoleModel.create(
       rolePayloads,
-      session ? { session } : undefined
+      session ? { session, ordered: true } : undefined
     );
     const ownerRole = createdRoles.find((role) => role.isOwnerRole);
 

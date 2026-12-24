@@ -14,6 +14,7 @@ import { InventoryCategoryModel } from "@/modules/inventory/models/inventory-cat
 import { InventoryTransactionModel } from "@/modules/inventory/models/inventory-transaction.model";
 import { FuelRecordModel } from "@/modules/machinery/models/fuel-record.model";
 import { MaintenanceRecordModel } from "@/modules/machinery/models/maintenance-record.model";
+import { MembershipModel } from "@/modules/organizations/models/membership.model";
 import { PurchaseOrderModel } from "@/modules/purchasing/models/purchase-order.model";
 import { SupplierModel } from "@/modules/purchasing/models/supplier.model";
 import { CustomerModel } from "@/modules/sales/models/customer.model";
@@ -391,7 +392,9 @@ export async function getAnalyticsDashboardSummary(
     manualExpenseAgg,
     monthlyManualAgg,
     fuelCostAgg,
+    monthlyFuelAgg,
     maintCostAgg,
+    monthlyMaintAgg,
     arAgg,
     apAgg,
     cropProdAgg,
@@ -627,6 +630,20 @@ export async function getAnalyticsDashboardSummary(
         ])
       : [],
     perms.finance
+      ? FuelRecordModel.aggregate([
+          { $match: fuelMatch },
+          {
+            $group: {
+              _id: {
+                $dateToString: { format: "%Y-%m", date: "$filledAt" },
+              },
+              total: { $sum: { $ifNull: ["$totalCost", 0] } },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ])
+      : [],
+    perms.finance
       ? MaintenanceRecordModel.aggregate([
           { $match: maintMatch },
           {
@@ -642,6 +659,27 @@ export async function getAnalyticsDashboardSummary(
               },
             },
           },
+        ])
+      : [],
+    perms.finance
+      ? MaintenanceRecordModel.aggregate([
+          { $match: maintMatch },
+          {
+            $group: {
+              _id: {
+                $dateToString: { format: "%Y-%m", date: "$scheduledDate" },
+              },
+              total: {
+                $sum: {
+                  $ifNull: [
+                    "$actualCost",
+                    { $ifNull: ["$estimatedCost", 0] },
+                  ],
+                },
+              },
+            },
+          },
+          { $sort: { _id: 1 } },
         ])
       : [],
     perms.sales || perms.finance
@@ -1012,9 +1050,15 @@ export async function getAnalyticsDashboardSummary(
     profitMarginPercent: perms.finance ? round2(marginPct) : null,
   };
 
-  // Monthly trends merged
+  // Monthly trends merged (all 5 expense sources reconciled with totalExpenses)
   const monthlyExpenseMap = new Map<string, number>();
-  for (const row of [...monthlyPoAgg, ...monthlyWageAgg, ...monthlyManualAgg]) {
+  for (const row of [
+    ...monthlyPoAgg,
+    ...monthlyWageAgg,
+    ...monthlyManualAgg,
+    ...monthlyFuelAgg,
+    ...monthlyMaintAgg,
+  ]) {
     if (!row._id) continue;
     monthlyExpenseMap.set(
       row._id,
@@ -1150,6 +1194,44 @@ export async function getAnalyticsDashboardSummary(
   const farmManualMap = new Map(
     farmManualTxAgg.map((r) => [String(r._id), r.total ?? 0])
   );
+  // Farm-level harvest-traced revenue (via HarvestBatch -> SalesOrderItem)
+  const farmRevenueMap = new Map<string, number>();
+  if (perms.farms && perms.harvest && (perms.sales || perms.finance) && farmsDocs.length > 0) {
+    const farmBatches = await HarvestBatchModel.find({
+      organizationId: orgId,
+      deletedAt: null,
+      farmId: { $in: farmsDocs.map((f) => f._id) },
+    })
+      .select("_id farmId")
+      .lean();
+    if (farmBatches.length > 0) {
+      const batchToFarm = new Map(
+        farmBatches.map((b) => [String(b._id), String(b.farmId)])
+      );
+      const farmSoldLines = await SalesOrderItemModel.aggregate([
+        {
+          $match: {
+            organizationId: orgId,
+            deletedAt: null,
+            harvestBatchId: { $in: farmBatches.map((b) => b._id) },
+          },
+        },
+        {
+          $group: {
+            _id: "$harvestBatchId",
+            revenue: { $sum: { $ifNull: ["$lineTotal", 0] } },
+          },
+        },
+      ]);
+      for (const l of farmSoldLines) {
+        const fid = batchToFarm.get(String(l._id));
+        if (fid) {
+          farmRevenueMap.set(fid, round2((farmRevenueMap.get(fid) ?? 0) + (l.revenue ?? 0)));
+        }
+      }
+    }
+  }
+
   const farmPerformance = farmsDocs.map((f) => {
     const fid = String(f._id);
     return {
@@ -1160,7 +1242,7 @@ export async function getAnalyticsDashboardSummary(
       activeCycles: farmCycleMap.get(fid) ?? 0,
       harvestKg: round2(farmHarvestMap.get(fid) ?? 0),
       expenses: round2((farmWageMap.get(fid) ?? 0) + (farmManualMap.get(fid) ?? 0)),
-      revenue: 0,
+      revenue: round2(farmRevenueMap.get(fid) ?? 0),
     };
   });
 
@@ -1247,13 +1329,34 @@ export async function getAnalyticsDashboardSummary(
     };
   });
 
-  // Labour productivity
+  // Labour productivity (join Employee.linkedMembershipId -> Membership.userId -> completed tasks)
   const attMap = new Map(labourAttAgg.map((r) => [String(r._id), r]));
   const wageByEmpMap = new Map(labourWageAgg.map((r) => [String(r._id), r.wageCost ?? 0]));
-  const totalTasksDone = labourTaskAgg.reduce((acc, r) => acc + (r.completed ?? 0), 0);
-  const labourProductivity = employeesDocs.map((e, idx) => {
+  const taskByUserMap = new Map(
+    labourTaskAgg.map((r) => [String(r._id), r.completed ?? 0])
+  );
+  const membershipIds = employeesDocs
+    .map((e) => e.linkedMembershipId)
+    .filter((id): id is Types.ObjectId => Boolean(id));
+  const membershipToUserMap = new Map<string, string>();
+  if (perms.employees && perms.tasks && membershipIds.length > 0) {
+    const memberships = await MembershipModel.find({
+      organizationId: orgId,
+      deletedAt: null,
+      _id: { $in: membershipIds },
+    })
+      .select("_id userId")
+      .lean();
+    for (const m of memberships) {
+      membershipToUserMap.set(String(m._id), String(m.userId));
+    }
+  }
+  const labourProductivity = employeesDocs.map((e) => {
     const eid = String(e._id);
     const att = attMap.get(eid);
+    const linkedUserId = e.linkedMembershipId
+      ? membershipToUserMap.get(String(e.linkedMembershipId))
+      : undefined;
     return {
       employeeId: eid,
       employeeName: e.fullName,
@@ -1262,7 +1365,7 @@ export async function getAnalyticsDashboardSummary(
       regularHours: round2(att?.regularHours ?? 0),
       overtimeHours: round2(att?.overtimeHours ?? 0),
       wageCost: round2(wageByEmpMap.get(eid) ?? 0),
-      tasksCompleted: idx === 0 && totalTasksDone > 0 && employeesDocs.length === 1 ? totalTasksDone : 0,
+      tasksCompleted: linkedUserId ? (taskByUserMap.get(linkedUserId) ?? 0) : 0,
     };
   });
 
@@ -1326,7 +1429,7 @@ export function extractSectionTable(
     case "farm_performance":
       return {
         title: "Farm-wise Performance Report",
-        headers: ["Farm", "Area (ha)", "Plots", "Active Cycles", "Harvest (kg)", "Expenses ($)"],
+        headers: ["Farm", "Area (ha)", "Plots", "Active Cycles", "Harvest (kg)", "Expenses ($)", "Revenue ($)"],
         rows: summary.farmPerformance.map((r) => [
           r.farmName,
           r.areaHa,
@@ -1334,6 +1437,7 @@ export function extractSectionTable(
           r.activeCycles,
           r.harvestKg,
           r.expenses,
+          r.revenue,
         ]),
       };
     case "plot_productivity":
@@ -1377,7 +1481,7 @@ export function extractSectionTable(
     case "labour_productivity":
       return {
         title: "Labour Productivity Report",
-        headers: ["Employee", "Department", "Days Worked", "Regular Hrs", "Overtime Hrs", "Wage Cost ($)"],
+        headers: ["Employee", "Department", "Days Worked", "Regular Hrs", "Overtime Hrs", "Wage Cost ($)", "Tasks Completed"],
         rows: summary.labourProductivity.map((r) => [
           r.employeeName,
           r.department,
@@ -1385,6 +1489,7 @@ export function extractSectionTable(
           r.regularHours,
           r.overtimeHours,
           r.wageCost,
+          r.tasksCompleted,
         ]),
       };
     case "harvest_comparison":
