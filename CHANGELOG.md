@@ -2,6 +2,14 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [1.0.0] - 2026-12-24 — Phase 9: Finance & Accounting Management
+
+### Added
+- **Models & Audit Extension**: Added `FinanceAccountModel`, `ExpenseCategoryModel`, and `FinancialTransactionModel` (with unique partial `{ organizationId, sourceType, sourceId }` deduplication index). Extended `AuditLogModel` `resourceType` with `"finance"`.
+- **Costing, P&L & Cash Flow Engine (`src/modules/finance/services/finance.service.ts`)**: Live rollups from Purchasing, Sales, Workforce, Machinery, Cultivation, and Harvest without duplicating transactions; calculates cultivation cost per hectare, cost per kg, harvest revenue via `HarvestBatch` traceability, crop/farm profitability, AP/AR, and monthly financial summaries.
+- **API Routes & 4 UI Pages**: Added `/api/finance/*`, `/finance`, `/finance/transactions`, `/finance/costing`, and `/finance/reports`.
+- **Tests**: Added `src/__tests__/phase9-finance.test.ts` verifying RBAC, deduplication, cash overdraft protection, transfers, and full P&L/Cash Flow/Cultivation costing math.
+
 ## [0.9.0] - 2026-12-24 — Phase 8: Sales & Distribution Management
 
 ### Added

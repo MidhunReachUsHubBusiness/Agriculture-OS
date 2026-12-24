@@ -5,6 +5,7 @@ import {
   Calendar,
   CheckSquare,
   KeyRound,
+  Landmark,
   Mail,
   MapPin,
   Package,
@@ -297,6 +298,15 @@ export default async function DashboardOverviewPage() {
               >
                 <ShoppingCart className="size-4" />
                 Sales & Distribution
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "finance.view") && (
+              <Link
+                href="/finance"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Landmark className="size-4" />
+                Finance & Reports
               </Link>
             )}
             {hasPermission(sessionUser.permissions, "organization.view") && (

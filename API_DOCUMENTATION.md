@@ -243,3 +243,15 @@ All Phase 5 routes require an authenticated organization session (`requireOrgani
 | `GET / POST /api/sales/invoices` | `sales.view` / `sales.manage` | Issue sales invoices & update customer balance |
 | `GET / POST /api/sales/payments` | `sales.view` / `sales.manage` | Record partial/full payments & receipts |
 | `GET / POST /api/sales/returns` | `sales.view` / `sales.manage` | Record returns, optional restock, & credit adjustments |
+
+---
+
+## Phase 9 Finance & Accounting APIs
+
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/finance/reports` | `finance.view` | Consolidated P&L, Cash Flow, AP/AR, cultivation costing, crop/farm profitability, & monthly summaries |
+| `GET / POST /api/finance/accounts` | `finance.view` / `finance.manage` | List & create cash/bank accounts |
+| `POST /api/finance/transfers` | `finance.manage` | Atomic internal cash/bank account transfer |
+| `GET / POST /api/finance/categories` | `finance.view` / `finance.manage` | List & create expense categories |
+| `GET / POST /api/finance/transactions` | `finance.view` / `finance.manage` | List & record auditable income/expense/payment transactions (deduplicated by `sourceType` + `sourceId`) |

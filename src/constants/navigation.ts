@@ -385,6 +385,35 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     ],
   },
   {
+    label: "Finance & Accounting",
+    items: [
+      {
+        title: "Finance Dashboard",
+        href: "/finance",
+        iconName: "landmark",
+        requiredPermission: "finance.view",
+      },
+      {
+        title: "Accounts & Transactions",
+        href: "/finance/transactions",
+        iconName: "dollar-sign",
+        requiredPermission: "finance.view",
+      },
+      {
+        title: "Cultivation Costing",
+        href: "/finance/costing",
+        iconName: "sprout",
+        requiredPermission: "finance.view",
+      },
+      {
+        title: "Financial Reports",
+        href: "/finance/reports",
+        iconName: "bar-chart-3",
+        requiredPermission: "finance.view",
+      },
+    ],
+  },
+  {
     label: "Organization Admin",
     items: [
       {
@@ -416,18 +445,6 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
         href: "/settings/audit-logs",
         iconName: "file-text",
         requiredPermission: "audit.view",
-      },
-    ],
-  },
-  {
-    label: "Operations Roadmap",
-    items: [
-      {
-        title: "Finance & Accounting",
-        href: "/dashboard",
-        iconName: "landmark",
-        badge: "Next Phase",
-        disabled: true,
       },
     ],
   },

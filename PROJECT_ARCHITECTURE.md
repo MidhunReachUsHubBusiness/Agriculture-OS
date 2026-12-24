@@ -26,6 +26,7 @@ src/
       machinery/                  # Phase 6 Machinery & Fleet UI: /machinery, /equipment, /equipment/[id], /maintenance, /fuel
       harvest/                    # Phase 7 Harvest & Post-Harvest UI: /harvest, /plans, /records, /batches, /quality
       sales/                      # Phase 8 Sales & Distribution UI: /sales, /customers, /products, /orders, /deliveries
+      finance/                    # Phase 9 Finance & Accounting UI: /finance, /transactions, /costing, /reports
     api/
       auth/                       # Auth.js + register + forgot/reset password
       organizations/              # Multi-org CRUD & switching
@@ -41,6 +42,7 @@ src/
       harvest/                    # Plans, grades, records, traceable batches, receive/dispatch, inspections, wastage, stats
       warehouses/locations/       # Warehouse storage zone/bin/silo CRUD
       sales/                      # Customers, products, price lists, quotations, sales orders, deliveries, invoices, payments, returns, stats
+      finance/                    # Accounts, transfers, expense categories, transactions, reports & costing
       uploads/logo/, uploads/land-asset/, uploads/task-attachment/, uploads/employee-document/
       health/
   modules/
@@ -57,6 +59,7 @@ src/
     machinery/                    # EquipmentModel, EquipmentAllocationModel, MaintenanceRecordModel, FuelRecordModel, fleet/maintenance/fuel engines & UI views
     harvest/                      # HarvestPlanModel, HarvestRecordModel, HarvestBatchModel, ProductGradeModel, QualityInspectionModel, WastageRecordModel, services & UI views
     sales/                        # CustomerModel, ProductModel, PriceListModel, QuotationModel, SalesOrderModel, SalesOrderItemModel, InvoiceModel, PaymentModel, DeliveryModel, SalesReturnModel, services & UI views
+    finance/                      # FinanceAccountModel, ExpenseCategoryModel, FinancialTransactionModel, costing/P&L/cash-flow engines & UI views
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -108,3 +111,8 @@ src/
 
 - **Dispatch-Only Inventory Deduction**: Creating or approving a `SalesOrder` sets `inventoryDeducted: false` and never mutates stock balances. Only transitioning a `Delivery` to `"dispatched"` executes `applyInventoryMovementTx` (`sales_dispatch`) inside `withTransaction()` and decrements any linked `HarvestBatch`.
 - **Receivables Consistency**: Issuing an `Invoice` increments `Customer.outstandingBalance`; `recordSalesPayment` rejects payments exceeding `balanceDue` and decrements both `Invoice.balanceDue` and `Customer.outstandingBalance`; `createSalesReturn` guards against over-return, optionally restocks via `sales_return`, and applies invoice/customer credits atomically.
+
+## Phase 9 Finance, Costing & Zero-Duplication Accounting
+
+- **Unique Source Deduplication**: `FinancialTransactionModel` enforces a unique partial index on `{ organizationId, sourceType, sourceId }`, preventing duplicate recording of Purchasing/Sales transactions.
+- **Live Operational Rollups**: P&L, Cash Flow, AP (`Supplier`), AR (`Customer`), Cultivation Costing (`seeds`, `fertilizers`, `pesticides`, `labour`, `machinery`, `fuel`, `irrigation`, `other`), Crop-wise Profitability, Farm-wise Profitability, and Monthly Summaries are computed directly from linked collections without duplicating Sales invoices, Supplier payments, or Wage records.

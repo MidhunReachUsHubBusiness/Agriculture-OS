@@ -254,3 +254,13 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 8. **`payments` (`PaymentModel`)**: Receipt numbering, full/partial payments linked to `Invoice`, `SalesOrder`, and `Customer`.
 9. **`deliveries` (`DeliveryModel`)**: Scheduling, driver/vehicle/carrier assignment, dispatch & delivery timestamps, status.
 10. **`salesreturns` (`SalesReturnModel`)**: Return number, returned qty, credit amount, `restockToWarehouse`, linked `inventoryTransactionId`.
+
+---
+
+## Phase 9 Collections (`src/modules/finance/models/`)
+
+> **Audit Extension (`auditlogs`)**: Added `"finance"` to `resourceType`.
+
+1. **`financeaccounts` (`FinanceAccountModel`)**: Cash and Bank accounts with `openingBalance` and transactionally maintained `currentBalance`.
+2. **`expensecategories` (`ExpenseCategoryModel`)**: Configurable categories mapped to cost groups (`seeds`, `fertilizers`, `pesticides`, `labour`, `machinery`, `fuel`, `irrigation`, `utilities`, `transport`, `land_lease`, `other`).
+3. **`financialtransactions` (`FinancialTransactionModel`)**: Auditable inflow/outflow ledger with optional `farmId`, `plotId`, `cultivationCycleId`, `supplierId`, `customerId`, `purchaseOrderId`, `invoiceId`, and unique partial `{ organizationId, sourceType, sourceId }` deduplication index.

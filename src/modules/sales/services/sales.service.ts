@@ -710,10 +710,12 @@ export async function listSalesOrders(
   assertPermission(context.permissions, "sales.view");
   await connectToDatabase();
 
-  const filter = withTenantFilter(
-    context.organizationId,
-    status ? { status } : {}
+  const filter: Record<string, unknown> = withTenantFilter(
+    context.organizationId
   );
+  if (status) {
+    filter.status = status;
+  }
   const docs = await SalesOrderModel.find(filter)
     .sort({ orderDate: -1 })
     .lean();
