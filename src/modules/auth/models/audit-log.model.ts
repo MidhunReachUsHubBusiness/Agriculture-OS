@@ -32,6 +32,11 @@ export interface AuditLogDocument extends BaseDocumentFields {
     | "storage"
     | "quality"
     | "wastage"
+    | "customer"
+    | "sales"
+    | "invoice"
+    | "payment"
+    | "delivery"
     | "auth"
     | "upload";
   resourceId?: string | null;
@@ -91,6 +96,11 @@ const auditLogSchema = createBaseSchema<AuditLogDocument>({
       "storage",
       "quality",
       "wastage",
+      "customer",
+      "sales",
+      "invoice",
+      "payment",
+      "delivery",
       "auth",
       "upload",
     ],

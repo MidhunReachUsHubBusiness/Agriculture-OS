@@ -2,8 +2,8 @@ export const APP_CONFIG = {
   name: process.env.NEXT_PUBLIC_APP_NAME || "AgriCore ERP",
   shortName: "AgriCore",
   tagline: "Enterprise Multi-Tenant Agriculture Operations Platform",
-  version: "0.8.0",
-  phase: "Phase 7 — Harvest & Post-Harvest Management",
+  version: "0.9.0",
+  phase: "Phase 8 — Sales & Distribution Management",
   defaultPageSize: 20,
   maxPageSize: 100,
   maxUploadBytes: 10 * 1024 * 1024, // 10 MB

@@ -2,6 +2,14 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [0.9.0] - 2026-12-24 — Phase 8: Sales & Distribution Management
+
+### Added
+- **Models & Ledger Extensions**: Added 10 tenant-scoped models (`Customer`, `Product`, `PriceList`, `Quotation`, `SalesOrder`, `SalesOrderItem`, `Invoice`, `Payment`, `Delivery`, `SalesReturn`). Extended `INVENTORY_TRANSACTION_TYPES` with `"sales_dispatch"` & `"sales_return"`, `INVENTORY_REFERENCE_TYPES` with `"sales_order"`, `"delivery"`, & `"sales_return"`, and `AuditLogModel` `resourceType` with `"customer" | "sales" | "invoice" | "payment" | "delivery"`.
+- **Business Rules & Services (`src/modules/sales/services/sales.service.ts`)**: Enforces dispatch-only inventory deduction (`sales_dispatch`), harvest batch traceability on sold items, customer-specific price lists, invoice/payment/customer balance consistency, and guarded sales returns with optional restocking (`sales_return`).
+- **API Routes & 5 UI Pages**: Added `/api/sales/*`, `/sales`, `/sales/customers`, `/sales/products`, `/sales/orders`, and `/sales/deliveries`.
+- **Tests**: Added `src/__tests__/phase8-sales.test.ts` verifying RBAC, deferred inventory deduction, dispatch deduction + harvest batch sync, payment bounds, and return guards.
+
 ## [0.8.0] - 2026-12-24 — Phase 7: Harvest & Post-Harvest Management
 
 ### Added

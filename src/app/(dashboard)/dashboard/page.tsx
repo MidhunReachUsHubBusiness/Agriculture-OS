@@ -290,6 +290,15 @@ export default async function DashboardOverviewPage() {
                 Harvest & Batches
               </Link>
             )}
+            {hasPermission(sessionUser.permissions, "sales.view") && (
+              <Link
+                href="/sales"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ShoppingCart className="size-4" />
+                Sales & Distribution
+              </Link>
+            )}
             {hasPermission(sessionUser.permissions, "organization.view") && (
               <Link
                 href="/settings/organization"

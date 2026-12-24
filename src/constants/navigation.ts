@@ -350,6 +350,41 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     ],
   },
   {
+    label: "Sales & Distribution",
+    items: [
+      {
+        title: "Sales Dashboard",
+        href: "/sales",
+        iconName: "shopping-cart",
+        requiredPermission: "sales.view",
+      },
+      {
+        title: "Customers",
+        href: "/sales/customers",
+        iconName: "users",
+        requiredPermission: "sales.view",
+      },
+      {
+        title: "Products & Pricing",
+        href: "/sales/products",
+        iconName: "tags",
+        requiredPermission: "sales.view",
+      },
+      {
+        title: "Orders & Quotes",
+        href: "/sales/orders",
+        iconName: "clipboard-list",
+        requiredPermission: "sales.view",
+      },
+      {
+        title: "Deliveries & Billing",
+        href: "/sales/deliveries",
+        iconName: "truck",
+        requiredPermission: "sales.view",
+      },
+    ],
+  },
+  {
     label: "Organization Admin",
     items: [
       {
@@ -388,17 +423,10 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     label: "Operations Roadmap",
     items: [
       {
-        title: "Customers & Sales",
-        href: "/dashboard",
-        iconName: "shopping-cart",
-        badge: "Next Phase",
-        disabled: true,
-      },
-      {
         title: "Finance & Accounting",
         href: "/dashboard",
         iconName: "landmark",
-        badge: "Planned",
+        badge: "Next Phase",
         disabled: true,
       },
     ],

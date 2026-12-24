@@ -224,3 +224,22 @@ All Phase 5 routes require an authenticated organization session (`requireOrgani
 | `GET /api/warehouses/locations` | `warehouses.view` | List storage zones, bins, silos, and cold rooms |
 | `POST /api/warehouses/locations` | `warehouses.manage` | Create storage location inside a warehouse |
 | `DELETE /api/warehouses/locations/[id]` | `warehouses.manage` | Soft-delete unoccupied storage location |
+
+---
+
+## Phase 8 Sales & Distribution APIs
+
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/sales/stats` | `sales.view` | Revenue, receivables, collections, active deliveries, & Recharts series |
+| `GET / POST /api/sales/customers` | `sales.view` / `sales.manage` | List & register customers |
+| `GET / POST /api/sales/products` | `sales.view` / `sales.manage` | List & create saleable products |
+| `GET / POST /api/sales/price-lists` | `sales.view` / `sales.manage` | Manage customer-specific price lists |
+| `GET / POST /api/sales/quotations` | `sales.view` / `sales.manage` | Create customer quotations |
+| `GET / POST /api/sales/orders` | `sales.view` / `sales.manage` | List & create sales orders (inventory NOT reduced) |
+| `POST /api/sales/orders/[id]/approve` | `sales.manage` | Approve sales order for delivery |
+| `GET / POST /api/sales/deliveries` | `sales.view` / `sales.manage` | Schedule deliveries & transport assignment |
+| `PATCH /api/sales/deliveries/[id]/status` | `sales.manage` | Dispatch (deducts inventory & updates `HarvestBatch`) or confirm delivery |
+| `GET / POST /api/sales/invoices` | `sales.view` / `sales.manage` | Issue sales invoices & update customer balance |
+| `GET / POST /api/sales/payments` | `sales.view` / `sales.manage` | Record partial/full payments & receipts |
+| `GET / POST /api/sales/returns` | `sales.view` / `sales.manage` | Record returns, optional restock, & credit adjustments |

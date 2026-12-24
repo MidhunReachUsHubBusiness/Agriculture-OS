@@ -25,6 +25,7 @@ src/
       workforce/                  # Phase 6 Workforce & Labour UI: /workforce, /employees, /employees/[id], /attendance, /labour
       machinery/                  # Phase 6 Machinery & Fleet UI: /machinery, /equipment, /equipment/[id], /maintenance, /fuel
       harvest/                    # Phase 7 Harvest & Post-Harvest UI: /harvest, /plans, /records, /batches, /quality
+      sales/                      # Phase 8 Sales & Distribution UI: /sales, /customers, /products, /orders, /deliveries
     api/
       auth/                       # Auth.js + register + forgot/reset password
       organizations/              # Multi-org CRUD & switching
@@ -39,6 +40,7 @@ src/
       machinery/                  # Equipment, allocations, maintenance scheduling & completion, fuel consumption, stats
       harvest/                    # Plans, grades, records, traceable batches, receive/dispatch, inspections, wastage, stats
       warehouses/locations/       # Warehouse storage zone/bin/silo CRUD
+      sales/                      # Customers, products, price lists, quotations, sales orders, deliveries, invoices, payments, returns, stats
       uploads/logo/, uploads/land-asset/, uploads/task-attachment/, uploads/employee-document/
       health/
   modules/
@@ -54,6 +56,7 @@ src/
     workforce/                    # EmployeeModel, AttendanceModel, LeaveModel, WageRecordModel, attendance/wage engines & UI views
     machinery/                    # EquipmentModel, EquipmentAllocationModel, MaintenanceRecordModel, FuelRecordModel, fleet/maintenance/fuel engines & UI views
     harvest/                      # HarvestPlanModel, HarvestRecordModel, HarvestBatchModel, ProductGradeModel, QualityInspectionModel, WastageRecordModel, services & UI views
+    sales/                        # CustomerModel, ProductModel, PriceListModel, QuotationModel, SalesOrderModel, SalesOrderItemModel, InvoiceModel, PaymentModel, DeliveryModel, SalesReturnModel, services & UI views
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -100,3 +103,8 @@ src/
 - **End-to-End Traceability**: Every `HarvestRecord` transactionally generates a `HarvestBatch` carrying `organizationId`, `farmId`, `plotId`, `cultivationCycleId`, `cropId`, and `harvestDate`.
 - **Atomic Warehouse Receiving & Wastage**: Receiving a batch (`receiveHarvestBatchIntoStorage`) executes `applyInventoryMovementTx` (`transactionType: "harvest_intake"`), verifies/updates `StorageLocation.currentOccupancyKg`, and links `inventoryBatchId` & `inventoryTransactionId`. Post-harvest `WastageRecord` creation deducts both batch balance, storage occupancy, and inventory ledger stock (`transactionType: "wastage"`).
 - **Quality Quarantine Sync**: Failed/quarantined `QualityInspection` outcomes lock both `HarvestBatch` and linked `InventoryBatch` status to `"quarantined"`, blocking dispatch readiness.
+
+## Phase 8 Sales, Dispatch Deduction & Financial Consistency
+
+- **Dispatch-Only Inventory Deduction**: Creating or approving a `SalesOrder` sets `inventoryDeducted: false` and never mutates stock balances. Only transitioning a `Delivery` to `"dispatched"` executes `applyInventoryMovementTx` (`sales_dispatch`) inside `withTransaction()` and decrements any linked `HarvestBatch`.
+- **Receivables Consistency**: Issuing an `Invoice` increments `Customer.outstandingBalance`; `recordSalesPayment` rejects payments exceeding `balanceDue` and decrements both `Invoice.balanceDue` and `Customer.outstandingBalance`; `createSalesReturn` guards against over-return, optionally restocks via `sales_return`, and applies invoice/customer credits atomically.

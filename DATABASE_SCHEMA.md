@@ -236,3 +236,21 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 
 ### 7. `wastagerecords` (`WastageRecordModel` — `src/modules/harvest/models/wastage-record.model.ts`)
 - **Fields**: `organizationId`, `wastageCode`, `harvestBatchId`, `warehouseId`, `storageLocationId`, `recordedAt`, `cause`, `quantityKg`, `estimatedLossValue`, `currency`, `inventoryTransactionId`, `recordedByName`, `disposalMethod`, `notes`.
+
+---
+
+## Phase 8 Collections (`src/modules/sales/models/`)
+
+> **Ledger Extension (`inventorytransactions`)**: Added `"sales_dispatch"` and `"sales_return"` to `transactionType`, and `"sales_order"`, `"delivery"`, `"sales_return"` to `referenceType`.
+> **Audit Extension (`auditlogs`)**: Added `"customer" | "sales" | "invoice" | "payment" | "delivery"` to `resourceType`.
+
+1. **`customers` (`CustomerModel`)**: Code, category, contact, billing/delivery addresses, credit limit, payment terms, `outstandingBalance`.
+2. **`products` (`ProductModel`)**: SKU, linked `cropId` / `inventoryItemId`, unit, `basePrice`, `taxRatePercent`, `requiresBatchTraceability`.
+3. **`pricelists` (`PriceListModel`)**: Default and customer-specific unit prices, min quantities, and discount percentages.
+4. **`quotations` (`QuotationModel`)**: Customer quotes with line items, taxes/discounts, validity date, and SO conversion ref.
+5. **`salesorders` (`SalesOrderModel`)**: Order lifecycle (`draft | pending_approval | approved | dispatched | delivered | cancelled`), `inventoryDeducted` flag (false until dispatch), credit sale flag.
+6. **`salesorderitems` (`SalesOrderItemModel`)**: Line quantities (`orderedQuantity`, `dispatchedQuantity`, `returnedQuantity`), optional `harvestBatchId` & `batchCodeSnapshot`, linked `inventoryTransactionId`.
+7. **`invoices` (`InvoiceModel`)**: Invoice numbering, subtotal/discount/tax/total, `paidAmount`, `creditedAmount`, `balanceDue`, status (`unpaid | partially_paid | paid | void`).
+8. **`payments` (`PaymentModel`)**: Receipt numbering, full/partial payments linked to `Invoice`, `SalesOrder`, and `Customer`.
+9. **`deliveries` (`DeliveryModel`)**: Scheduling, driver/vehicle/carrier assignment, dispatch & delivery timestamps, status.
+10. **`salesreturns` (`SalesReturnModel`)**: Return number, returned qty, credit amount, `restockToWarehouse`, linked `inventoryTransactionId`.
