@@ -46,6 +46,7 @@ export interface OrganizationDocument extends BaseDocumentFields {
     weightUnit: "kg" | "tonnes" | "lbs";
     fiscalYearStartMonth: number;
     dateFormat: "YYYY-MM-DD" | "MM/DD/YYYY" | "DD/MM/YYYY";
+    allowNegativeInventory?: boolean;
   };
   status: "active" | "archived";
   ownerId: Types.ObjectId;
@@ -133,6 +134,10 @@ const organizationSchema = createBaseSchema<OrganizationDocument>({
       type: String,
       enum: ["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"],
       default: "YYYY-MM-DD",
+    },
+    allowNegativeInventory: {
+      type: Boolean,
+      default: false,
     },
   },
   status: {

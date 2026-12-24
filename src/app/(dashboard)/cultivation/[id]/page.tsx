@@ -10,7 +10,9 @@ import {
   listCultivationActivities,
   listCultivationStages,
 } from "@/modules/cultivation/services/cultivation.service";
+import { listInventoryItems } from "@/modules/inventory/services/inventory.service";
 import { listOrganizationMembers } from "@/modules/organizations/services/membership.service";
+import { listWarehouses } from "@/modules/warehouses/services/warehouse.service";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +45,7 @@ export default async function CultivationDetailsPage({
     notFound();
   }
 
-  const [stages, activitiesRes, membersRes] = await Promise.all([
+  const [stages, activitiesRes, membersRes, invRes, whRes] = await Promise.all([
     listCultivationStages(access.context, cycle.id),
     listCultivationActivities(access.context, {
       cultivationCycleId: cycle.id,
@@ -52,6 +54,12 @@ export default async function CultivationDetailsPage({
     }),
     hasPermission(access.context.permissions, "users.view")
       ? listOrganizationMembers(access.context, { limit: 100 })
+      : Promise.resolve({ items: [] }),
+    hasPermission(access.context.permissions, "inventory.view")
+      ? listInventoryItems(access.context, { page: 1, limit: 100 })
+      : Promise.resolve({ items: [] }),
+    hasPermission(access.context.permissions, "warehouses.view")
+      ? listWarehouses(access.context, { page: 1, limit: 100 })
       : Promise.resolve({ items: [] }),
   ]);
 
@@ -72,6 +80,8 @@ export default async function CultivationDetailsPage({
         stages={stages}
         initialActivities={activitiesRes}
         managers={membersRes.items}
+        inventoryItems={invRes.items}
+        warehouses={whRes.items}
         canManage={hasPermission(
           access.context.permissions,
           "cultivation.manage"

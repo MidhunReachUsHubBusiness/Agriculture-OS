@@ -18,6 +18,10 @@ import {
   requireTenantLifecycleTemplate,
   requireTenantVariety,
 } from "@/modules/crops/services/crop-guards";
+import {
+  applyInventoryMovementTx,
+  requireTenantInventoryItem,
+} from "@/modules/inventory/services/stock-ledger.service";
 import { FarmModel } from "@/modules/farms/models/farm.model";
 import { PlotModel } from "@/modules/farms/models/plot.model";
 import {
@@ -83,6 +87,16 @@ export interface CultivationActivityDTO {
   performedAt: string;
   performedByName: string;
   details: CultivationActivityDocument["details"];
+  inventoryConsumption: {
+    itemId: string;
+    itemName: string;
+    warehouseId: string;
+    batchId: string | null;
+    quantity: number;
+    unit: string;
+    totalCost: number;
+    transactionId: string;
+  } | null;
   notes: string | null;
   createdAt: string;
 }
@@ -1048,6 +1062,20 @@ async function hydrateActivities(
     performedAt: d.performedAt.toISOString(),
     performedByName: d.performedByName,
     details: d.details ?? {},
+    inventoryConsumption: d.inventoryConsumption
+      ? {
+          itemId: String(d.inventoryConsumption.itemId),
+          itemName: d.inventoryConsumption.itemName,
+          warehouseId: String(d.inventoryConsumption.warehouseId),
+          batchId: d.inventoryConsumption.batchId
+            ? String(d.inventoryConsumption.batchId)
+            : null,
+          quantity: d.inventoryConsumption.quantity,
+          unit: d.inventoryConsumption.unit,
+          totalCost: d.inventoryConsumption.totalCost,
+          transactionId: String(d.inventoryConsumption.transactionId),
+        }
+      : null,
     notes: d.notes ?? null,
     createdAt: d.createdAt.toISOString(),
   }));
@@ -1132,36 +1160,95 @@ export async function createCultivationActivity(
   }
 
   const actor = await UserModel.findById(context.userId).select("name").lean();
+  const actorName = actor?.name ?? "Operator";
+  const activityId = new Types.ObjectId();
 
-  const created = await CultivationActivityModel.create({
-    organizationId: new Types.ObjectId(context.organizationId),
-    cultivationCycleId: cycle._id,
-    stageId: validStageId,
-    farmId: cycle.farmId,
-    plotId: cycle.plotId,
-    cropId: cycle.cropId,
-    activityType: input.activityType,
-    title: input.title.trim(),
-    performedAt: input.performedAt,
-    performedByUserId: new Types.ObjectId(context.userId),
-    performedByName: actor?.name ?? "Operator",
-    details: input.details ?? {},
-    notes: input.notes || null,
-    createdBy: new Types.ObjectId(context.userId),
-    updatedBy: new Types.ObjectId(context.userId),
-  });
+  const created = await withTransaction(async (session) => {
+    let consumptionRecord: CultivationActivityDocument["inventoryConsumption"] =
+      null;
 
-  await recordAuditLog({
-    organizationId: context.organizationId,
-    actorUserId: context.userId,
-    action: "cultivation_activity.create",
-    resourceType: "organization",
-    resourceId: String(created._id),
-    metadata: {
-      cycleId: String(cycle._id),
-      activityType: created.activityType,
-      title: created.title,
-    },
+    if (input.inventoryConsumption) {
+      const invItem = await requireTenantInventoryItem(
+        context.organizationId,
+        input.inventoryConsumption.itemId
+      );
+      const moveRes = await applyInventoryMovementTx({
+        context,
+        transactionType: "cultivation_consumption",
+        itemId: String(invItem._id),
+        warehouseId: input.inventoryConsumption.warehouseId,
+        batchId: input.inventoryConsumption.batchId ?? null,
+        quantity: input.inventoryConsumption.quantity,
+        referenceType: "cultivation_activity",
+        referenceId: String(activityId),
+        referenceCode: cycle.code,
+        cultivationCycleId: String(cycle._id),
+        cultivationActivityId: String(activityId),
+        farmId: String(cycle.farmId),
+        plotId: String(cycle.plotId),
+        reason: `Cultivation ${input.activityType}: ${input.title.trim()}`,
+        notes: input.notes,
+        performedAt: input.performedAt,
+        actorName,
+        session,
+      });
+
+      consumptionRecord = {
+        itemId: invItem._id,
+        itemName: invItem.name,
+        warehouseId: new Types.ObjectId(input.inventoryConsumption.warehouseId),
+        batchId: moveRes.batchesAffected[0]?._id ?? null,
+        quantity: input.inventoryConsumption.quantity,
+        unit: invItem.unit,
+        totalCost: moveRes.totalValueMoved,
+        transactionId: moveRes.transactions[0]._id,
+      };
+    }
+
+    const [createdDoc] = await CultivationActivityModel.create(
+      [
+        {
+          _id: activityId,
+          organizationId: new Types.ObjectId(context.organizationId),
+          cultivationCycleId: cycle._id,
+          stageId: validStageId,
+          farmId: cycle.farmId,
+          plotId: cycle.plotId,
+          cropId: cycle.cropId,
+          activityType: input.activityType,
+          title: input.title.trim(),
+          performedAt: input.performedAt,
+          performedByUserId: new Types.ObjectId(context.userId),
+          performedByName: actorName,
+          details: input.details ?? {},
+          inventoryConsumption: consumptionRecord,
+          notes: input.notes || null,
+          createdBy: new Types.ObjectId(context.userId),
+          updatedBy: new Types.ObjectId(context.userId),
+        },
+      ],
+      session ? { session } : undefined
+    );
+
+    await recordAuditLog({
+      organizationId: context.organizationId,
+      actorUserId: context.userId,
+      action: "cultivation_activity.create",
+      resourceType: "organization",
+      resourceId: String(createdDoc._id),
+      metadata: {
+        cycleId: String(cycle._id),
+        activityType: createdDoc.activityType,
+        title: createdDoc.title,
+        consumedItemId: consumptionRecord
+          ? String(consumptionRecord.itemId)
+          : null,
+        consumedQuantity: consumptionRecord?.quantity ?? null,
+      },
+      session: session ?? undefined,
+    });
+
+    return createdDoc;
   });
 
   const [dto] = await hydrateActivities(context.organizationId, [created]);
@@ -1187,6 +1274,12 @@ export async function deleteCultivationActivity(
     throw new NotFoundError("Cultivation activity not found");
   }
   assertRecordBelongsToTenant(activity.organizationId, context.organizationId);
+
+  if (activity.inventoryConsumption?.transactionId) {
+    throw new ConflictError(
+      "Cannot delete a cultivation activity linked to an inventory stock deduction; record a compensating inventory adjustment instead."
+    );
+  }
 
   activity.deletedAt = new Date();
   activity.updatedBy = new Types.ObjectId(context.userId);

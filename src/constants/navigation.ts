@@ -24,6 +24,11 @@ export interface ErpNavItem {
     | "user-check"
     | "calendar-days"
     | "history"
+    | "warehouse"
+    | "shopping-cart"
+    | "truck"
+    | "boxes"
+    | "alert-triangle"
     | "package"
     | "wheat"
     | "landmark";
@@ -182,6 +187,71 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     ],
   },
   {
+    label: "Inventory & Procurement",
+    items: [
+      {
+        title: "Inventory Dashboard",
+        href: "/inventory",
+        iconName: "package",
+        requiredPermission: "inventory.view",
+      },
+      {
+        title: "Item Listing",
+        href: "/inventory/items",
+        iconName: "tags",
+        requiredPermission: "inventory.view",
+      },
+      {
+        title: "Stock Overview",
+        href: "/inventory/stock",
+        iconName: "boxes",
+        requiredPermission: "inventory.view",
+      },
+      {
+        title: "Stock Movements",
+        href: "/inventory/movements",
+        iconName: "history",
+        requiredPermission: "inventory.view",
+      },
+      {
+        title: "Warehouses",
+        href: "/inventory/warehouses",
+        iconName: "warehouse",
+        requiredPermission: "warehouses.view",
+      },
+      {
+        title: "Suppliers",
+        href: "/purchasing/suppliers",
+        iconName: "truck",
+        requiredPermission: "purchasing.view",
+      },
+      {
+        title: "Purchase Orders",
+        href: "/purchasing/orders",
+        iconName: "shopping-cart",
+        requiredPermission: "purchasing.view",
+      },
+      {
+        title: "Goods Receipts",
+        href: "/purchasing/receipts",
+        iconName: "clipboard-list",
+        requiredPermission: "purchasing.view",
+      },
+      {
+        title: "Low-Stock Reports",
+        href: "/inventory/reports/low-stock",
+        iconName: "alert-triangle",
+        requiredPermission: "inventory.view",
+      },
+      {
+        title: "Expiry Reports",
+        href: "/inventory/reports/expiry",
+        iconName: "bar-chart-3",
+        requiredPermission: "inventory.view",
+      },
+    ],
+  },
+  {
     label: "Organization Admin",
     items: [
       {
@@ -220,17 +290,10 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     label: "Operations Roadmap",
     items: [
       {
-        title: "Workforce & Inventory",
-        href: "/dashboard",
-        iconName: "package",
-        badge: "Next Phase",
-        disabled: true,
-      },
-      {
-        title: "Procurement & Harvest",
+        title: "Workforce & Harvest",
         href: "/dashboard",
         iconName: "wheat",
-        badge: "Planned",
+        badge: "Next Phase",
         disabled: true,
       },
       {

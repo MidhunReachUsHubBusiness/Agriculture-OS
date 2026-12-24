@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { FormFieldWrapper, FormSection } from "@/components/shared/form-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -75,7 +76,11 @@ export function OrganizationSettingsView({
         key: organization.logo.key ?? "",
         provider: organization.logo.provider ?? null,
       },
-      preferences: organization.preferences,
+      preferences: {
+        ...organization.preferences,
+        allowNegativeInventory:
+          organization.preferences.allowNegativeInventory ?? false,
+      },
     },
   });
 
@@ -84,6 +89,10 @@ export function OrganizationSettingsView({
   const areaUnit = useWatch({ control, name: "preferences.areaUnit" });
   const weightUnit = useWatch({ control, name: "preferences.weightUnit" });
   const dateFormat = useWatch({ control, name: "preferences.dateFormat" });
+  const allowNegativeInventory = useWatch({
+    control,
+    name: "preferences.allowNegativeInventory",
+  });
 
   const handleLogoUpload = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -563,6 +572,26 @@ export function OrganizationSettingsView({
                 </SelectContent>
               </Select>
             </FormFieldWrapper>
+
+            <div className="sm:col-span-2 flex items-center gap-2.5 rounded-lg border p-3 bg-muted/20">
+              <Checkbox
+                id="allowNegativeInventory"
+                disabled={!canManage}
+                checked={Boolean(allowNegativeInventory)}
+                onCheckedChange={(checked) =>
+                  setValue(
+                    "preferences.allowNegativeInventory",
+                    Boolean(checked)
+                  )
+                }
+              />
+              <label
+                htmlFor="allowNegativeInventory"
+                className="text-sm text-foreground cursor-pointer"
+              >
+                Allow negative stock balances during stock-out / cultivation consumption (override default strict stock prevention)
+              </label>
+            </div>
           </FormSection>
         </TabsContent>
       </Tabs>

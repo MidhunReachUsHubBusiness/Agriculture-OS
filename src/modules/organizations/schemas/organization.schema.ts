@@ -74,6 +74,7 @@ export const organizationPayloadSchema = z.object({
       dateFormat: z
         .enum(["YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"])
         .default("YYYY-MM-DD"),
+      allowNegativeInventory: z.boolean().default(false),
     })
     .default({
       currency: "USD",
@@ -82,6 +83,7 @@ export const organizationPayloadSchema = z.object({
       weightUnit: "kg",
       fiscalYearStartMonth: 1,
       dateFormat: "YYYY-MM-DD",
+      allowNegativeInventory: false,
     }),
 });
 

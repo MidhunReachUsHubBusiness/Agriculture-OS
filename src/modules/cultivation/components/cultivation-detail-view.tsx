@@ -39,7 +39,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/utils/api-client";
 import { YIELD_UNITS } from "@/modules/crops/constants/crop.constants";
+import type { InventoryItemDTO } from "@/modules/inventory/services/inventory.service";
 import type { OrganizationMemberDTO } from "@/modules/organizations/services/membership.service";
+import type { WarehouseDTO } from "@/modules/warehouses/services/warehouse.service";
 import type { PaginatedResult } from "@/types";
 import { CULTIVATION_STATUSES } from "../constants/cultivation.constants";
 import {
@@ -62,12 +64,19 @@ export function CultivationDetailView({
   stages,
   initialActivities,
   managers,
+  inventoryItems = [],
+  warehouses = [],
   canManage,
 }: {
   cycle: CultivationCycleDTO;
   stages: CultivationStageDTO[];
   initialActivities: PaginatedResult<CultivationActivityDTO>;
   managers: OrganizationMemberDTO[];
+  inventoryItems?: Pick<
+    InventoryItemDTO,
+    "id" | "name" | "sku" | "unit" | "totalQuantityOnHand"
+  >[];
+  warehouses?: Pick<WarehouseDTO, "id" | "name" | "code">[];
   canManage: boolean;
 }) {
   const router = useRouter();
@@ -352,6 +361,8 @@ export function CultivationDetailView({
             initialMeta={initialActivities.meta}
             scopedCycleId={cycle.id}
             stages={stages}
+            inventoryItems={inventoryItems}
+            warehouses={warehouses}
             canManage={canManage}
           />
         </CardContent>

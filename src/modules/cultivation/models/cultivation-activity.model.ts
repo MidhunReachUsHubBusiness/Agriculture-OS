@@ -49,6 +49,16 @@ export interface CultivationActivityDocument extends TenantDocumentFields {
     correctiveAction?: string | null;
   };
   notes?: string | null;
+  inventoryConsumption?: {
+    itemId: Types.ObjectId;
+    itemName: string;
+    warehouseId: Types.ObjectId;
+    batchId?: Types.ObjectId | null;
+    quantity: number;
+    unit: string;
+    totalCost: number;
+    transactionId: Types.ObjectId;
+  } | null;
 }
 
 const cultivationActivitySchema =
@@ -141,6 +151,24 @@ const cultivationActivitySchema =
         type: String,
         trim: true,
         maxlength: 2000,
+        default: null,
+      },
+      inventoryConsumption: {
+        type: {
+          _id: false,
+          itemId: { type: Schema.Types.ObjectId, ref: "InventoryItem", required: true },
+          itemName: { type: String, required: true, trim: true, maxlength: 160 },
+          warehouseId: { type: Schema.Types.ObjectId, ref: "Warehouse", required: true },
+          batchId: { type: Schema.Types.ObjectId, ref: "InventoryBatch", default: null },
+          quantity: { type: Number, required: true, min: 0.0001 },
+          unit: { type: String, required: true, trim: true, maxlength: 30 },
+          totalCost: { type: Number, required: true, min: 0 },
+          transactionId: {
+            type: Schema.Types.ObjectId,
+            ref: "InventoryTransaction",
+            required: true,
+          },
+        },
         default: null,
       },
     },

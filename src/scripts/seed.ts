@@ -22,6 +22,15 @@ import { CultivationStageModel } from "../modules/cultivation/models/cultivation
 import { CultivationActivityModel } from "../modules/cultivation/models/cultivation-activity.model";
 import { FieldTaskModel } from "../modules/tasks/models/field-task.model";
 import { TaskHistoryModel } from "../modules/tasks/models/task-history.model";
+import { WarehouseModel } from "../modules/warehouses/models/warehouse.model";
+import { InventoryCategoryModel } from "../modules/inventory/models/inventory-category.model";
+import { InventoryItemModel } from "../modules/inventory/models/inventory-item.model";
+import { InventoryBatchModel } from "../modules/inventory/models/inventory-batch.model";
+import { InventoryTransactionModel } from "../modules/inventory/models/inventory-transaction.model";
+import { SupplierModel } from "../modules/purchasing/models/supplier.model";
+import { PurchaseOrderModel } from "../modules/purchasing/models/purchase-order.model";
+import { PurchaseOrderItemModel } from "../modules/purchasing/models/purchase-order-item.model";
+import { GoodsReceiptModel } from "../modules/purchasing/models/goods-receipt.model";
 
 function loadEnvLocalIfPresent() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -780,6 +789,623 @@ async function seedFieldTasks(params: {
   ]);
 }
 
+async function seedInventoryAndPurchasing(params: {
+  organizationId: mongoose.Types.ObjectId;
+  farmId: mongoose.Types.ObjectId;
+  actorUserId: mongoose.Types.ObjectId;
+  actorName: string;
+}) {
+  const existingWarehouses = await WarehouseModel.countDocuments({
+    organizationId: params.organizationId,
+    deletedAt: null,
+  });
+  if (existingWarehouses > 0) return;
+
+  const now = new Date();
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  const [mainWh, chemWh] = await WarehouseModel.create([
+    {
+      organizationId: params.organizationId,
+      name: "Central Seed & Dry Store",
+      code: "WH-MAIN",
+      type: "main",
+      status: "active",
+      farmId: params.farmId,
+      address: "Depot Bay 1, Fresno Estate",
+      capacity: { value: 250, unit: "tonnes" },
+      temperatureControlled: true,
+      targetTempC: 14,
+      managerName: params.actorName,
+      contactPhone: "+1-559-555-0140",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Agro-Chemical Containment Bunker",
+      code: "WH-CHEM",
+      type: "chemical_bunker",
+      status: "active",
+      farmId: params.farmId,
+      address: "Containment Pad B, Fresno Estate",
+      capacity: { value: 45000, unit: "liters" },
+      temperatureControlled: false,
+      managerName: params.actorName,
+      contactPhone: "+1-559-555-0144",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+  ]);
+
+  const categories = await InventoryCategoryModel.create([
+    {
+      organizationId: params.organizationId,
+      name: "Certified Cereal & Cover Seeds",
+      code: "CAT-SEEDS",
+      itemGroup: "seeds",
+      defaultUnit: "kg",
+      trackBatches: true,
+      trackExpiry: true,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Granular & Soluble Fertilizers",
+      code: "CAT-FERT",
+      itemGroup: "fertilizers",
+      defaultUnit: "kg",
+      trackBatches: true,
+      trackExpiry: false,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Crop Protection Fungicides & Pesticides",
+      code: "CAT-PEST",
+      itemGroup: "pesticides",
+      defaultUnit: "liters",
+      trackBatches: true,
+      trackExpiry: true,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Adjuvants & Water Treatment Chemicals",
+      code: "CAT-CHEM",
+      itemGroup: "chemicals",
+      defaultUnit: "liters",
+      trackBatches: true,
+      trackExpiry: true,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Field Tools & Irrigation Hardware",
+      code: "CAT-TOOLS",
+      itemGroup: "tools",
+      defaultUnit: "units",
+      trackBatches: false,
+      trackExpiry: false,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Tractor & Harvester Spare Parts",
+      code: "CAT-PARTS",
+      itemGroup: "machinery_spare_parts",
+      defaultUnit: "units",
+      trackBatches: false,
+      trackExpiry: false,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Bulk Crates & Export Sacks",
+      code: "CAT-PACK",
+      itemGroup: "packaging_materials",
+      defaultUnit: "bags",
+      trackBatches: false,
+      trackExpiry: false,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      name: "Harvested Grain & Produce Lots",
+      code: "CAT-HARV",
+      itemGroup: "harvested_products",
+      defaultUnit: "tonnes",
+      trackBatches: true,
+      trackExpiry: true,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+  ]);
+
+  const [seedCat, fertCat, pestCat, , toolCat] = categories;
+
+  const [supAgri, supChem] = await Promise.all([
+    SupplierModel.create({
+      organizationId: params.organizationId,
+      name: "Pacific Valley Agri-Inputs Inc.",
+      code: "SUP-PVAI",
+      category: "seeds",
+      status: "active",
+      contactName: "Daniel Brooks",
+      email: "orders@pacificvalleyagri.example",
+      phone: "+1-559-555-0188",
+      paymentTerms: "net_30",
+      address: {
+        line1: "410 Harbor Commerce Pkwy",
+        city: "Stockton",
+        state: "CA",
+        postalCode: "95206",
+        country: "USA",
+      },
+      outstandingBalance: 1850,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+    SupplierModel.create({
+      organizationId: params.organizationId,
+      name: "Sierra Crop Protection & Nutrients",
+      code: "SUP-SCPN",
+      category: "pesticides_chemicals",
+      status: "active",
+      contactName: "Elena Morales",
+      email: "supply@sierracrop.example",
+      phone: "+1-559-555-0192",
+      paymentTerms: "net_60",
+      address: {
+        line1: "88 Industrial Blvd",
+        city: "Visalia",
+        state: "CA",
+        postalCode: "93291",
+        country: "USA",
+      },
+      outstandingBalance: 0,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+  ]);
+
+  const [wheatSeedItem, ureaItem, fungicideItem, emitterToolItem] =
+    await InventoryItemModel.create([
+      {
+        organizationId: params.organizationId,
+        name: "Winter Wheat HRW-44 Certified Seed",
+        sku: "WHT-SEED-HRW44",
+        categoryId: seedCat._id,
+        itemGroup: "seeds",
+        unit: "kg",
+        minimumStockLevel: 500,
+        reorderQuantity: 1500,
+        defaultWarehouseId: mainWh._id,
+        preferredSupplierId: supAgri._id,
+        standardUnitCost: 2.4,
+        averageUnitCost: 2.4,
+        currency: "USD",
+        trackBatches: true,
+        trackExpiry: true,
+        manufacturer: "Pacific Seed Genetics",
+        status: "active",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+      {
+        organizationId: params.organizationId,
+        name: "Granular Urea 46-0-0 Nitrogen Fertilizer",
+        sku: "FERT-UREA-46",
+        categoryId: fertCat._id,
+        itemGroup: "fertilizers",
+        unit: "kg",
+        minimumStockLevel: 1200,
+        reorderQuantity: 3000,
+        defaultWarehouseId: mainWh._id,
+        preferredSupplierId: supAgri._id,
+        standardUnitCost: 0.75,
+        averageUnitCost: 0.75,
+        currency: "USD",
+        trackBatches: true,
+        trackExpiry: false,
+        manufacturer: "Valley Nutrient Co.",
+        activeIngredient: "46% Urea Nitrogen",
+        status: "active",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+      {
+        organizationId: params.organizationId,
+        name: "Azoxystrobin 250 SC Broad-Spectrum Fungicide",
+        sku: "PEST-AZOXY-250",
+        categoryId: pestCat._id,
+        itemGroup: "pesticides",
+        unit: "liters",
+        minimumStockLevel: 60,
+        reorderQuantity: 120,
+        defaultWarehouseId: chemWh._id,
+        preferredSupplierId: supChem._id,
+        standardUnitCost: 28.5,
+        averageUnitCost: 28.5,
+        currency: "USD",
+        trackBatches: true,
+        trackExpiry: true,
+        manufacturer: "Sierra Crop Protection",
+        activeIngredient: "Azoxystrobin 250 g/L",
+        status: "active",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+      {
+        organizationId: params.organizationId,
+        name: "Inline Drip Emitter Assemblies (Low-Stock Alert Sample)",
+        sku: "TOOL-DRIP-EM2",
+        categoryId: toolCat._id,
+        itemGroup: "tools",
+        unit: "units",
+        minimumStockLevel: 100,
+        reorderQuantity: 300,
+        defaultWarehouseId: mainWh._id,
+        preferredSupplierId: supAgri._id,
+        standardUnitCost: 1.5,
+        averageUnitCost: 1.5,
+        currency: "USD",
+        trackBatches: false,
+        trackExpiry: false,
+        status: "active",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+    ]);
+
+  const po1 = await PurchaseOrderModel.create({
+    organizationId: params.organizationId,
+    orderNumber: "PO-2026-1001",
+    documentType: "purchase_order",
+    status: "received",
+    supplierId: supAgri._id,
+    warehouseId: mainWh._id,
+    requestedByUserId: params.actorUserId,
+    requestedByName: params.actorName,
+    approvedByUserId: params.actorUserId,
+    approvedByName: params.actorName,
+    approvedAt: new Date(now.getTime() - 10 * dayMs),
+    orderDate: new Date(now.getTime() - 10 * dayMs),
+    expectedDeliveryDate: new Date(now.getTime() - 5 * dayMs),
+    subtotalAmount: 6300,
+    taxAmount: 0,
+    totalAmount: 6300,
+    invoicedAmount: 6300,
+    paidAmount: 4450,
+    returnedAmount: 0,
+    invoiceStatus: "partially_invoiced",
+    supplierInvoices: [
+      {
+        invoiceNumber: "INV-PVAI-8821",
+        invoiceDate: new Date(now.getTime() - 4 * dayMs),
+        dueDate: new Date(now.getTime() + 26 * dayMs),
+        amount: 6300,
+        notes: "Initial seasonal seed and nitrogen allocation",
+        recordedAt: new Date(now.getTime() - 4 * dayMs),
+        recordedByName: params.actorName,
+      },
+    ],
+    payments: [
+      {
+        paymentReference: "WIRE-2026-441",
+        paymentDate: new Date(now.getTime() - 2 * dayMs),
+        amount: 4450,
+        method: "bank_transfer",
+        notes: "Partial settlement tranche",
+        recordedAt: new Date(now.getTime() - 2 * dayMs),
+        recordedByName: params.actorName,
+      },
+    ],
+    returns: [],
+    notes: "Primary season seed and granular nitrogen intake",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  const [poItemSeed, poItemUrea] = await PurchaseOrderItemModel.create([
+    {
+      organizationId: params.organizationId,
+      purchaseOrderId: po1._id,
+      itemId: wheatSeedItem._id,
+      skuSnapshot: wheatSeedItem.sku,
+      itemNameSnapshot: wheatSeedItem.name,
+      unitSnapshot: wheatSeedItem.unit,
+      orderedQuantity: 2000,
+      receivedQuantity: 2000,
+      returnedQuantity: 0,
+      unitPrice: 2.4,
+      lineTotal: 4800,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      purchaseOrderId: po1._id,
+      itemId: ureaItem._id,
+      skuSnapshot: ureaItem.sku,
+      itemNameSnapshot: ureaItem.name,
+      unitSnapshot: ureaItem.unit,
+      orderedQuantity: 2000,
+      receivedQuantity: 2000,
+      returnedQuantity: 0,
+      unitPrice: 0.75,
+      lineTotal: 1500,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+  ]);
+
+  const grnId = new mongoose.Types.ObjectId();
+  const txnSeedId = new mongoose.Types.ObjectId();
+  const txnUreaId = new mongoose.Types.ObjectId();
+
+  const [seedBatch, ureaBatch, pestBatch, toolBatch] =
+    await InventoryBatchModel.create([
+      {
+        organizationId: params.organizationId,
+        itemId: wheatSeedItem._id,
+        warehouseId: mainWh._id,
+        supplierId: supAgri._id,
+        purchaseOrderId: po1._id,
+        goodsReceiptId: grnId,
+        batchNumber: "SEED-HRW-26A",
+        receivedAt: new Date(now.getTime() - 5 * dayMs),
+        expiryDate: new Date(now.getTime() + 180 * dayMs),
+        unitCost: 2.4,
+        quantityOnHand: 2000,
+        status: "available",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+      {
+        organizationId: params.organizationId,
+        itemId: ureaItem._id,
+        warehouseId: mainWh._id,
+        supplierId: supAgri._id,
+        purchaseOrderId: po1._id,
+        goodsReceiptId: grnId,
+        batchNumber: "UREA-26-04",
+        receivedAt: new Date(now.getTime() - 5 * dayMs),
+        unitCost: 0.75,
+        quantityOnHand: 2000,
+        status: "available",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+      {
+        organizationId: params.organizationId,
+        itemId: fungicideItem._id,
+        warehouseId: chemWh._id,
+        supplierId: supChem._id,
+        batchNumber: "AZOXY-EXP-22D",
+        receivedAt: new Date(now.getTime() - 30 * dayMs),
+        expiryDate: new Date(now.getTime() + 22 * dayMs),
+        unitCost: 28.5,
+        quantityOnHand: 85,
+        status: "available",
+        notes: "Batch approaching 30-day shelf-life threshold",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+      {
+        organizationId: params.organizationId,
+        itemId: emitterToolItem._id,
+        warehouseId: mainWh._id,
+        batchNumber: "STD-WH-MAIN",
+        receivedAt: new Date(now.getTime() - 20 * dayMs),
+        unitCost: 1.5,
+        quantityOnHand: 35,
+        status: "available",
+        notes: "Intentionally below minimum stock level (100) for Low-Stock alert",
+        createdBy: params.actorUserId,
+        updatedBy: params.actorUserId,
+      },
+    ]);
+
+  await InventoryTransactionModel.create([
+    {
+      _id: txnSeedId,
+      organizationId: params.organizationId,
+      transactionCode: "GRN-SEED-1001",
+      transactionType: "goods_receipt",
+      itemId: wheatSeedItem._id,
+      warehouseId: mainWh._id,
+      batchId: seedBatch._id,
+      quantityDelta: 2000,
+      quantityAbs: 2000,
+      balanceBefore: 0,
+      balanceAfter: 2000,
+      unitCost: 2.4,
+      totalValue: 4800,
+      referenceType: "goods_receipt",
+      referenceId: grnId,
+      referenceCode: "GRN-2026-1001",
+      reason: "Goods receipt against PO PO-2026-1001",
+      performedByUserId: params.actorUserId,
+      performedByName: params.actorName,
+      performedAt: new Date(now.getTime() - 5 * dayMs),
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      _id: txnUreaId,
+      organizationId: params.organizationId,
+      transactionCode: "GRN-UREA-1001",
+      transactionType: "goods_receipt",
+      itemId: ureaItem._id,
+      warehouseId: mainWh._id,
+      batchId: ureaBatch._id,
+      quantityDelta: 2000,
+      quantityAbs: 2000,
+      balanceBefore: 0,
+      balanceAfter: 2000,
+      unitCost: 0.75,
+      totalValue: 1500,
+      referenceType: "goods_receipt",
+      referenceId: grnId,
+      referenceCode: "GRN-2026-1001",
+      reason: "Goods receipt against PO PO-2026-1001",
+      performedByUserId: params.actorUserId,
+      performedByName: params.actorName,
+      performedAt: new Date(now.getTime() - 5 * dayMs),
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      transactionCode: "OPN-AZOXY-01",
+      transactionType: "stock_in",
+      itemId: fungicideItem._id,
+      warehouseId: chemWh._id,
+      batchId: pestBatch._id,
+      quantityDelta: 85,
+      quantityAbs: 85,
+      balanceBefore: 0,
+      balanceAfter: 85,
+      unitCost: 28.5,
+      totalValue: 2422.5,
+      referenceType: "manual",
+      referenceCode: "OPENING-CHEM",
+      reason: "Opening bunker stock intake",
+      performedByUserId: params.actorUserId,
+      performedByName: params.actorName,
+      performedAt: new Date(now.getTime() - 30 * dayMs),
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      transactionCode: "OPN-EMIT-01",
+      transactionType: "stock_in",
+      itemId: emitterToolItem._id,
+      warehouseId: mainWh._id,
+      batchId: toolBatch._id,
+      quantityDelta: 35,
+      quantityAbs: 35,
+      balanceBefore: 0,
+      balanceAfter: 35,
+      unitCost: 1.5,
+      totalValue: 52.5,
+      referenceType: "manual",
+      referenceCode: "OPENING-TOOLS",
+      reason: "Opening drip spare stock",
+      performedByUserId: params.actorUserId,
+      performedByName: params.actorName,
+      performedAt: new Date(now.getTime() - 20 * dayMs),
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+  ]);
+
+  await GoodsReceiptModel.create({
+    _id: grnId,
+    organizationId: params.organizationId,
+    receiptNumber: "GRN-2026-1001",
+    purchaseOrderId: po1._id,
+    supplierId: supAgri._id,
+    warehouseId: mainWh._id,
+    receivedDate: new Date(now.getTime() - 5 * dayMs),
+    receivedByUserId: params.actorUserId,
+    receivedByName: params.actorName,
+    deliveryNoteNumber: "DN-PVAI-4490",
+    status: "posted",
+    items: [
+      {
+        purchaseOrderItemId: poItemSeed._id,
+        itemId: wheatSeedItem._id,
+        itemNameSnapshot: wheatSeedItem.name,
+        quantityReceived: 2000,
+        batchNumber: "SEED-HRW-26A",
+        expiryDate: new Date(now.getTime() + 180 * dayMs),
+        unitCost: 2.4,
+        inventoryBatchId: seedBatch._id,
+        inventoryTransactionId: txnSeedId,
+      },
+      {
+        purchaseOrderItemId: poItemUrea._id,
+        itemId: ureaItem._id,
+        itemNameSnapshot: ureaItem.name,
+        quantityReceived: 2000,
+        batchNumber: "UREA-26-04",
+        expiryDate: null,
+        unitCost: 0.75,
+        inventoryBatchId: ureaBatch._id,
+        inventoryTransactionId: txnUreaId,
+      },
+    ],
+    totalReceivedValue: 6300,
+    notes: "Full receipt inspected and stored in WH-MAIN",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  // Open ordered PO awaiting delivery
+  const openPo = await PurchaseOrderModel.create({
+    organizationId: params.organizationId,
+    orderNumber: "PO-2026-1002",
+    documentType: "purchase_order",
+    status: "ordered",
+    supplierId: supChem._id,
+    warehouseId: chemWh._id,
+    requestedByUserId: params.actorUserId,
+    requestedByName: params.actorName,
+    approvedByUserId: params.actorUserId,
+    approvedByName: params.actorName,
+    approvedAt: now,
+    orderDate: now,
+    expectedDeliveryDate: new Date(now.getTime() + 7 * dayMs),
+    subtotalAmount: 2280,
+    taxAmount: 0,
+    totalAmount: 2280,
+    invoicedAmount: 0,
+    paidAmount: 0,
+    returnedAmount: 0,
+    invoiceStatus: "not_invoiced",
+    supplierInvoices: [],
+    payments: [],
+    returns: [],
+    notes: "Replenishment order for Azoxystrobin fungicide",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  await PurchaseOrderItemModel.create({
+    organizationId: params.organizationId,
+    purchaseOrderId: openPo._id,
+    itemId: fungicideItem._id,
+    skuSnapshot: fungicideItem.sku,
+    itemNameSnapshot: fungicideItem.name,
+    unitSnapshot: fungicideItem.unit,
+    orderedQuantity: 80,
+    receivedQuantity: 0,
+    returnedQuantity: 0,
+    unitPrice: 28.5,
+    lineTotal: 2280,
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+}
+
 async function main() {
   loadEnvLocalIfPresent();
 
@@ -849,6 +1475,7 @@ async function main() {
       weightUnit: "tonnes",
       fiscalYearStartMonth: 1,
       dateFormat: "YYYY-MM-DD",
+      allowNegativeInventory: false,
     },
   });
 
@@ -879,6 +1506,7 @@ async function main() {
       weightUnit: "kg",
       fiscalYearStartMonth: 4,
       dateFormat: "YYYY-MM-DD",
+      allowNegativeInventory: false,
     },
   });
 
@@ -932,6 +1560,13 @@ async function main() {
     workerName: fieldWorker.name,
   });
 
+  await seedInventoryAndPurchasing({
+    organizationId: org1._id,
+    farmId: org1Assets.farm._id,
+    actorUserId: farmManager._id,
+    actorName: farmManager.name,
+  });
+
   const org2Assets = await seedFarmAssets({
     organizationId: org2._id,
     managerMembershipId: ownerOrg2Membership._id,
@@ -970,9 +1605,11 @@ async function main() {
     { $set: { activeOrganizationId: org1._id } }
   );
 
-  console.info("Seed completed successfully (Phases 1, 2, 3 & 4):");
+  console.info("Seed completed successfully (Phases 1, 2, 3, 4 & 5):");
   console.info("  Organizations: Green Valley Estates, Sunrise Agro Cooperative");
-  console.info("  Farms, Plots, Crops, Cultivation Cycles, and Field Operational Tasks seeded.");
+  console.info(
+    "  Farms, Plots, Crops, Cultivation Cycles, Field Tasks, Warehouses, Inventory, Suppliers & POs seeded."
+  );
   console.info("  Demo Users (password: AgriSeed!2026):");
   console.info("    - owner@greenvalley.dev");
   console.info("    - manager@greenvalley.dev");

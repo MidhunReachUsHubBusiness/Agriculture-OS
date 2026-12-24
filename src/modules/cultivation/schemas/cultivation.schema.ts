@@ -153,6 +153,18 @@ export const cultivationActivityPayloadSchema = z.object({
       correctiveAction: optionalText(500),
     })
     .default({}),
+  inventoryConsumption: z
+    .object({
+      itemId: objectIdSchema,
+      warehouseId: objectIdSchema,
+      batchId: optionalObjectId,
+      quantity: z.coerce
+        .number()
+        .finite()
+        .positive("Consumed quantity must be greater than 0"),
+    })
+    .nullable()
+    .optional(),
   notes: optionalNotesSchema,
 });
 

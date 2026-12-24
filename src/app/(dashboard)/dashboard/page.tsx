@@ -7,8 +7,10 @@ import {
   KeyRound,
   Mail,
   MapPin,
+  Package,
   Plus,
   ShieldCheck,
+  ShoppingCart,
   Sprout,
   UserCheck,
   Users,
@@ -240,6 +242,24 @@ export default async function DashboardOverviewPage() {
                   My Tasks
                 </Link>
               </>
+            )}
+            {hasPermission(sessionUser.permissions, "inventory.view") && (
+              <Link
+                href="/inventory"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Package className="size-4" />
+                Inventory Dashboard
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "purchasing.view") && (
+              <Link
+                href="/purchasing/orders"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ShoppingCart className="size-4" />
+                Purchase Orders
+              </Link>
             )}
             {hasPermission(sessionUser.permissions, "organization.view") && (
               <Link

@@ -26,6 +26,8 @@ import { useDebounce } from "@/hooks/use-debounce";
 import { apiFetch } from "@/lib/utils/api-client";
 import type { CropDTO } from "@/modules/crops/services/crop.service";
 import type { FarmDTO } from "@/modules/farms/services/farm.service";
+import type { InventoryItemDTO } from "@/modules/inventory/services/inventory.service";
+import type { WarehouseDTO } from "@/modules/warehouses/services/warehouse.service";
 import type { PaginationMeta } from "@/types";
 import {
   CULTIVATION_ACTIVITY_TYPES,
@@ -52,6 +54,8 @@ export function LogActivityModal({
   cycles,
   stages,
   defaultStageId,
+  inventoryItems = [],
+  warehouses = [],
   onSuccess,
 }: {
   open: boolean;
@@ -60,11 +64,19 @@ export function LogActivityModal({
   cycles?: Pick<CultivationCycleDTO, "id" | "name" | "code">[];
   stages?: CultivationStageDTO[];
   defaultStageId?: string | null;
+  inventoryItems?: Pick<
+    InventoryItemDTO,
+    "id" | "name" | "sku" | "unit" | "totalQuantityOnHand"
+  >[];
+  warehouses?: Pick<WarehouseDTO, "id" | "name" | "code">[];
   onSuccess: () => void;
 }) {
   const [selectedCycleId, setSelectedCycleId] = useState(
     cycleId ?? cycles?.[0]?.id ?? ""
   );
+  const [invItemId, setInvItemId] = useState("none");
+  const [invWarehouseId, setInvWarehouseId] = useState(warehouses[0]?.id ?? "");
+  const [invQty, setInvQty] = useState("");
 
   const {
     register,
@@ -99,11 +111,36 @@ export function LogActivityModal({
     }
 
     try {
+      const canDeduct =
+        (values.activityType === "planting" ||
+          values.activityType === "fertilizer" ||
+          values.activityType === "pesticide") &&
+        invItemId !== "none" &&
+        Boolean(invWarehouseId) &&
+        Number(invQty) > 0;
+
+      const payload: CultivationActivityPayloadInput = {
+        ...values,
+        inventoryConsumption: canDeduct
+          ? {
+              itemId: invItemId,
+              warehouseId: invWarehouseId,
+              quantity: Number(invQty),
+            }
+          : null,
+      };
+
       await apiFetch(`/api/cultivation/${targetCycleId}/activities`, {
         method: "POST",
-        body: JSON.stringify(values),
+        body: JSON.stringify(payload),
       });
-      toast.success("Cultivation activity recorded");
+      toast.success(
+        canDeduct
+          ? "Cultivation activity logged and inventory stock updated"
+          : "Cultivation activity recorded"
+      );
+      setInvItemId("none");
+      setInvQty("");
       reset();
       onOpenChange(false);
       onSuccess();
@@ -413,6 +450,74 @@ export function LogActivityModal({
           />
         </FormFieldWrapper>
 
+        {(activityType === "planting" ||
+          activityType === "fertilizer" ||
+          activityType === "pesticide") &&
+          inventoryItems.length > 0 &&
+          warehouses.length > 0 && (
+            <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+              <p className="text-xs font-semibold text-foreground">
+                Deduct Consumed Stock from Inventory (Optional)
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <FormFieldWrapper id="act-inv-item" label="Inventory Input SKU">
+                  <Select
+                    value={invItemId}
+                    onValueChange={(v) => {
+                      if (v) setInvItemId(v);
+                    }}
+                  >
+                    <SelectTrigger id="act-inv-item">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No inventory deduction</SelectItem>
+                      {inventoryItems.map((it) => (
+                        <SelectItem key={it.id} value={it.id}>
+                          {it.name} ({it.totalQuantityOnHand} {it.unit})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormFieldWrapper>
+
+                <FormFieldWrapper id="act-inv-wh" label="Source Warehouse">
+                  <Select
+                    value={invWarehouseId}
+                    disabled={invItemId === "none"}
+                    onValueChange={(v) => {
+                      if (v) setInvWarehouseId(v);
+                    }}
+                  >
+                    <SelectTrigger id="act-inv-wh">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {warehouses.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormFieldWrapper>
+
+                <FormFieldWrapper id="act-inv-qty" label="Consumed Quantity">
+                  <Input
+                    id="act-inv-qty"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    disabled={invItemId === "none"}
+                    value={invQty}
+                    onChange={(e) => setInvQty(e.target.value)}
+                    placeholder="e.g., 50"
+                  />
+                </FormFieldWrapper>
+              </div>
+            </div>
+          )}
+
         <div className="flex justify-end gap-2 pt-2">
           <Button
             type="button"
@@ -431,27 +536,45 @@ export function LogActivityModal({
 }
 
 function summarizeDetails(item: CultivationActivityDTO): string {
+  const parts: string[] = [];
+  if (item.inventoryConsumption) {
+    parts.push(
+      `Consumed ${item.inventoryConsumption.quantity} ${item.inventoryConsumption.unit} ${item.inventoryConsumption.itemName} ($${item.inventoryConsumption.totalCost.toFixed(2)})`
+    );
+  }
   const d = item.details;
-  if (!d) return "—";
-  if (item.activityType === "irrigation" && d.waterVolumeLiters != null) {
-    return `${d.waterVolumeLiters.toLocaleString()} L${d.irrigationMethod ? ` · ${d.irrigationMethod}` : ""}`;
+  if (d) {
+    if (item.activityType === "irrigation" && d.waterVolumeLiters != null) {
+      parts.push(
+        `${d.waterVolumeLiters.toLocaleString()} L${d.irrigationMethod ? ` · ${d.irrigationMethod}` : ""}`
+      );
+    } else if (
+      (item.activityType === "fertilizer" || item.activityType === "pesticide") &&
+      d.productName
+    ) {
+      parts.push(
+        `${d.productName}${d.dosage != null ? ` (${d.dosage} ${d.dosageUnit ?? ""})` : ""}`
+      );
+    } else if (item.activityType === "planting" && d.seedQuantityKg != null) {
+      parts.push(
+        `${d.seedQuantityKg} kg seed${d.plantCount ? ` · ${d.plantCount} plants` : ""}`
+      );
+    } else if (item.activityType === "disease_observation" && d.severity) {
+      parts.push(
+        `Severity: ${d.severity}${d.affectedAreaPercent != null ? ` (${d.affectedAreaPercent}%)` : ""}`
+      );
+    } else if (
+      item.activityType === "growth_measurement" &&
+      d.averageHeightCm != null
+    ) {
+      parts.push(
+        `Height: ${d.averageHeightCm} cm${d.healthScore ? ` · Health ${d.healthScore}/10` : ""}`
+      );
+    } else if (d.healthScore != null) {
+      parts.push(`Health score: ${d.healthScore}/10`);
+    }
   }
-  if (
-    (item.activityType === "fertilizer" || item.activityType === "pesticide") &&
-    d.productName
-  ) {
-    return `${d.productName}${d.dosage != null ? ` (${d.dosage} ${d.dosageUnit ?? ""})` : ""}`;
-  }
-  if (item.activityType === "planting" && d.seedQuantityKg != null) {
-    return `${d.seedQuantityKg} kg seed${d.plantCount ? ` · ${d.plantCount} plants` : ""}`;
-  }
-  if (item.activityType === "disease_observation" && d.severity) {
-    return `Severity: ${d.severity}${d.affectedAreaPercent != null ? ` (${d.affectedAreaPercent}%)` : ""}`;
-  }
-  if (item.activityType === "growth_measurement" && d.averageHeightCm != null) {
-    return `Height: ${d.averageHeightCm} cm${d.healthScore ? ` · Health ${d.healthScore}/10` : ""}`;
-  }
-  if (d.healthScore != null) return `Health score: ${d.healthScore}/10`;
+  if (parts.length > 0) return parts.join(" · ");
   return item.notes ?? "—";
 }
 
@@ -463,6 +586,8 @@ export function CultivationActivitiesView({
   stages,
   farms = [],
   crops = [],
+  inventoryItems = [],
+  warehouses = [],
   canManage,
 }: {
   initialItems: CultivationActivityDTO[];
@@ -472,6 +597,11 @@ export function CultivationActivitiesView({
   stages?: CultivationStageDTO[];
   farms?: Pick<FarmDTO, "id" | "name">[];
   crops?: Pick<CropDTO, "id" | "name">[];
+  inventoryItems?: Pick<
+    InventoryItemDTO,
+    "id" | "name" | "sku" | "unit" | "totalQuantityOnHand"
+  >[];
+  warehouses?: Pick<WarehouseDTO, "id" | "name" | "code">[];
   canManage: boolean;
 }) {
   const [items, setItems] = useState(initialItems);
@@ -760,6 +890,8 @@ export function CultivationActivitiesView({
         cycleId={scopedCycleId}
         cycles={cycles}
         stages={stages}
+        inventoryItems={inventoryItems}
+        warehouses={warehouses}
         onSuccess={() => setRefreshTick((t) => t + 1)}
       />
 

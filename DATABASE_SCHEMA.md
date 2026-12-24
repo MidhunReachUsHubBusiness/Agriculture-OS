@@ -103,3 +103,69 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 - **Indexes**:
   - `{ organizationId: 1, taskId: 1, occurredAt: -1 }`
   - `{ organizationId: 1, eventType: 1, occurredAt: -1 }`
+
+---
+
+## Phase 5 Collections (`src/modules/warehouses/models/`, `src/modules/inventory/models/`, `src/modules/purchasing/models/`)
+
+> **Policy Extension (`organizations`)**: Added `preferences.allowNegativeInventory` (`boolean`, default `false`) controlling negative stock overrides in `applyInventoryMovementTx`.
+> **Audit Extension (`auditlogs`)**: Extended `resourceType` enum with `"inventory" | "warehouse" | "supplier" | "procurement"`.
+
+### 1. `warehouses` (`WarehouseModel` — `src/modules/warehouses/models/warehouse.model.ts`)
+- **Fields**: `organizationId`, `name`, `code`, `type` (`main | field_store | cold_storage | chemical_bunker | grain_silo | machinery_bay`), `status` (`active | inactive | maintenance`), `farmId` (ref `Farm`), `address`, `capacity` (`value`, `unit`), `temperatureControlled`, `targetTempC`, `managerName`, `contactPhone`, `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, status: 1, type: 1 }`
+
+### 2. `inventorycategories` (`InventoryCategoryModel` — `src/modules/inventory/models/inventory-category.model.ts`)
+- **Fields**: `organizationId`, `name`, `code`, `itemGroup` (`seeds | fertilizers | pesticides | chemicals | tools | machinery_spare_parts | packaging_materials | harvested_products`), `defaultUnit`, `trackBatches`, `trackExpiry`, `description`, `isActive`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, itemGroup: 1 }`
+
+### 3. `inventoryitems` (`InventoryItemModel` — `src/modules/inventory/models/inventory-item.model.ts`)
+- **Fields**: `organizationId`, `name`, `sku`, `categoryId` (ref `InventoryCategory`), `itemGroup`, `unit` (`kg | g | tonnes | lbs | liters | ml | units | bags | boxes | crates | packets | meters`), `description`, `minimumStockLevel`, `reorderQuantity`, `defaultWarehouseId` (ref `Warehouse`), `preferredSupplierId` (ref `Supplier`), `standardUnitCost`, `averageUnitCost`, `currency`, `trackBatches`, `trackExpiry`, `manufacturer`, `activeIngredient`, `status` (`active | inactive | discontinued`), `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, sku: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, itemGroup: 1, status: 1 }`
+
+### 4. `inventorybatches` (`InventoryBatchModel` — `src/modules/inventory/models/inventory-batch.model.ts`)
+- **Fields**: `organizationId`, `itemId` (ref `InventoryItem`), `warehouseId` (ref `Warehouse`), `supplierId`, `purchaseOrderId`, `goodsReceiptId`, `batchNumber`, `lotNumber`, `manufacturingDate`, `expiryDate`, `receivedAt`, `unitCost`, `quantityOnHand`, `status` (`available | quarantined | expired | depleted`), `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, itemId: 1, warehouseId: 1, batchNumber: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, expiryDate: 1, status: 1 }`
+
+### 5. `inventorytransactions` (`InventoryTransactionModel` — `src/modules/inventory/models/inventory-transaction.model.ts`)
+- **Fields**: `organizationId`, `transactionCode`, `transactionType` (`stock_in | stock_out | adjustment_in | adjustment_out | transfer_out | transfer_in | cultivation_consumption | goods_receipt | purchase_return`), `itemId`, `warehouseId`, `targetWarehouseId`, `batchId`, `quantityDelta`, `quantityAbs`, `balanceBefore`, `balanceAfter`, `unitCost`, `totalValue`, `referenceType` (`manual | purchase_order | goods_receipt | cultivation_activity | transfer | stock_adjustment`), `referenceId`, `referenceCode`, `cultivationCycleId`, `cultivationActivityId`, `farmId`, `plotId`, `reason`, `notes`, `performedByUserId`, `performedByName`, `performedAt`.
+- **Indexes**:
+  - `{ organizationId: 1, itemId: 1, performedAt: -1 }`
+  - `{ organizationId: 1, warehouseId: 1, performedAt: -1 }`
+  - `{ organizationId: 1, cultivationCycleId: 1, performedAt: -1 }`
+
+### 6. `suppliers` (`SupplierModel` — `src/modules/purchasing/models/supplier.model.ts`)
+- **Fields**: `organizationId`, `name`, `code`, `category` (`seeds | fertilizers | pesticides_chemicals | machinery_parts | packaging | tools_equipment | fuel_lubricants | general`), `status` (`active | inactive | blacklisted`), `contactName`, `email`, `phone`, `website`, `taxId`, `paymentTerms` (`net_15 | net_30 | net_60 | cash_on_delivery | advance`), `address`, `outstandingBalance`, `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, category: 1, status: 1 }`
+
+### 7. `purchaseorders` (`PurchaseOrderModel` — `src/modules/purchasing/models/purchase-order.model.ts`)
+- **Fields**: `organizationId`, `orderNumber`, `documentType` (`requisition | purchase_order`), `status` (`draft | requisition_pending | approved | ordered | partially_received | received | closed | cancelled`), `supplierId`, `warehouseId`, `requestedByUserId`, `requestedByName`, `approvedByUserId`, `approvedByName`, `approvedAt`, `orderDate`, `expectedDeliveryDate`, `subtotalAmount`, `taxAmount`, `totalAmount`, `invoicedAmount`, `paidAmount`, `returnedAmount`, `invoiceStatus`, `supplierInvoices[]`, `payments[]`, `returns[]`, `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, orderNumber: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, supplierId: 1, orderDate: -1 }`
+  - `{ organizationId: 1, status: 1, orderDate: -1 }`
+
+### 8. `purchaseorderitems` (`PurchaseOrderItemModel` — `src/modules/purchasing/models/purchase-order-item.model.ts`)
+- **Fields**: `organizationId`, `purchaseOrderId` (ref `PurchaseOrder`), `itemId` (ref `InventoryItem`), `skuSnapshot`, `itemNameSnapshot`, `unitSnapshot`, `orderedQuantity`, `receivedQuantity`, `returnedQuantity`, `unitPrice`, `lineTotal`, `notes`.
+- **Indexes**:
+  - `{ organizationId: 1, purchaseOrderId: 1 }`
+  - `{ organizationId: 1, itemId: 1 }`
+
+### 9. `goodsreceipts` (`GoodsReceiptModel` — `src/modules/purchasing/models/goods-receipt.model.ts`)
+- **Fields**: `organizationId`, `receiptNumber`, `purchaseOrderId`, `supplierId`, `warehouseId`, `receivedDate`, `receivedByUserId`, `receivedByName`, `deliveryNoteNumber`, `status` (`posted`), `items[]` (`purchaseOrderItemId`, `itemId`, `itemNameSnapshot`, `quantityReceived`, `batchNumber`, `expiryDate`, `unitCost`, `inventoryBatchId`, `inventoryTransactionId`), `totalReceivedValue`, `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, receiptNumber: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, purchaseOrderId: 1, receivedDate: -1 }`
+
+### Phase 3 Extension (`cultivationactivities`)
+- Added optional `inventoryConsumption` subdocument (`itemId`, `itemName`, `warehouseId`, `batchId`, `quantity`, `unit`, `totalCost`, `transactionId`) linking fertilizer/seed/pesticide activities directly to their `InventoryTransaction`.

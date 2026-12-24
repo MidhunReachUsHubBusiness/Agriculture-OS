@@ -20,6 +20,8 @@ src/
       crops/                      # Phase 3 Crop Master UI: /crops, /[id], /varieties, /reports
       cultivation/                # Phase 3 Cultivation UI: /cultivation, /new, /[id], /[id]/timeline, /activities
       tasks/                      # Phase 4 Field Operations UI: /tasks, /list, /new, /[id], /my, /team, /activities, /calendar, /timeline
+      inventory/                  # Phase 5 Inventory UI: /inventory, /items, /items/[id], /stock, /movements, /warehouses, /reports/low-stock, /reports/expiry
+      purchasing/                 # Phase 5 Procurement UI: /purchasing/suppliers, /orders, /orders/[id], /receipts
     api/
       auth/                       # Auth.js + register + forgot/reset password
       organizations/              # Multi-org CRUD & switching
@@ -27,6 +29,9 @@ src/
       farms/, plots/, soil-records/, water-sources/, land-documents/
       crops/, crop-varieties/, lifecycle-templates/, cultivation/
       tasks/                      # Task CRUD, assignment, status, verify, attachments, problems, history, stats
+      inventory/                  # Categories, items, batches, stock movements, inter-warehouse transfers, dashboard stats
+      warehouses/                 # Warehouse CRUD and deletion safeguards
+      purchasing/                 # Suppliers, purchase orders/requisitions, approve/cancel, GRN, invoices, payments, returns
       uploads/logo/, uploads/land-asset/, uploads/task-attachment/
       health/
   modules/
@@ -36,6 +41,9 @@ src/
     crops/                        # CropModel, CropVarietyModel, CropLifecycleTemplateModel, services, guards, schemas, constants, UI views & reports
     cultivation/                  # CultivationCycleModel, CultivationStageModel, CultivationActivityModel, services, schemas, constants, UI views & charts
     tasks/                        # FieldTaskModel, TaskHistoryModel, services, guards, schemas, constants, worker/supervisor UI views & calendar
+    inventory/                    # InventoryCategoryModel, InventoryItemModel, InventoryBatchModel, InventoryTransactionModel, atomic stock-ledger engine, UI views & reports
+    warehouses/                   # WarehouseModel, warehouse service & UI view
+    purchasing/                   # SupplierModel, PurchaseOrderModel, PurchaseOrderItemModel, GoodsReceiptModel, transactional PO/GRN/invoice/payment/return services & UI views
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -62,3 +70,11 @@ src/
 - **Granular Worker vs. Supervisor RBAC**: `tasks.view` and `tasks.update` allow Field Workers to view assigned work, update checklists/status, upload proof photos/PDFs, report field issues, and submit completions for verification (`completed`) ONLY on tasks assigned to them, while denying `create`, `assign`, `verify`, `cancel`, or `delete`. Supervisors/Managers use `tasks.assign` and `tasks.verify` to assign/reassign tasks, monitor team productivity, approve (`verified`), or reject (`rejected` with required reason).
 - **Cultivation Activity Integration (`withTransaction`)**: Completing or verifying a task linked to a `cultivationCycleId` automatically creates or updates a corresponding `CultivationActivityModel` entry matching the task category and worker notes/metrics inside a MongoDB transaction.
 - **Immutable Audit Trail**: Every task creation, assignment, reassignment, status change, proof upload, problem report, verification decision, and cultivation sync appends to `TaskHistoryModel` AND records a tenant `AuditLogModel` entry.
+
+## Phase 5 Transactional Inventory, Procurement & Cultivation Consumption
+
+- **Single Atomic Stock Ledger (`applyInventoryMovementTx`)**: Every change to `InventoryBatchModel.quantityOnHand` MUST execute inside `withTransaction()` alongside an immutable `InventoryTransactionModel` entry recording `quantityDelta`, `balanceBefore`, `balanceAfter`, `unitCost`, and `totalValue`.
+- **Configurable Negative-Stock Policy**: `Organization.preferences.allowNegativeInventory` defaults to `false` (blocking insufficient stock with `409 ConflictError`). Organizations opting into negative balances still capture audit-tracked negative batch balances and ledger entries.
+- **FEFO Batch Allocation & Weighted Costing**: Stock deductions without a manual `batchId` allocate across non-quarantined batches sorted by nearest `expiryDate` then `receivedAt` (FEFO/FIFO); stock receipts recalculate weighted `InventoryItem.averageUnitCost`.
+- **Procurement Integrity**: Goods receipts validate remaining `orderedQuantity - receivedQuantity` before creating batches/transactions and updating PO status (`partially_received` -> `received`). Supplier invoices update `Supplier.outstandingBalance`, payments validate against payables, and purchase returns deduct stock atomically via `purchase_return` transactions.
+- **Cultivation Input Consumption**: Logging a cultivation activity with `inventoryConsumption` atomically deducts seed/fertilizer/pesticide stock (`cultivation_consumption`) linked to both `cultivationCycleId` and `cultivationActivityId`, and blocks deletion of stock-linked activities (`409 ConflictError`).

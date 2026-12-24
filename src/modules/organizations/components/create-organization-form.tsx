@@ -78,6 +78,7 @@ export function CreateOrganizationForm() {
         weightUnit: "kg",
         fiscalYearStartMonth: 1,
         dateFormat: "YYYY-MM-DD",
+        allowNegativeInventory: false,
       },
     },
   });

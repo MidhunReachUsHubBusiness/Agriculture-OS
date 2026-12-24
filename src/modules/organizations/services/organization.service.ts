@@ -108,6 +108,7 @@ function toOrganizationDTO(doc: OrganizationDocument): OrganizationDTO {
           | "YYYY-MM-DD"
           | "MM/DD/YYYY"
           | "DD/MM/YYYY") ?? "YYYY-MM-DD",
+      allowNegativeInventory: doc.preferences?.allowNegativeInventory ?? false,
     },
     status: doc.status,
     ownerId: String(doc.ownerId),

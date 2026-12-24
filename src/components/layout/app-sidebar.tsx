@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
+  AlertTriangle,
   BarChart3,
+  Boxes,
   Building2,
   CalendarDays,
   CalendarRange,
@@ -25,11 +27,14 @@ import {
   Package,
   Plus,
   ShieldCheck,
+  ShoppingCart,
   Sprout,
   Tags,
+  Truck,
   UserCheck,
   UserCircle,
   Users,
+  Warehouse,
   Wheat,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -72,6 +77,11 @@ const NAV_ICON_MAP: Record<ErpNavItem["iconName"], typeof LayoutDashboard> = {
   "user-check": UserCheck,
   "calendar-days": CalendarDays,
   history: History,
+  warehouse: Warehouse,
+  "shopping-cart": ShoppingCart,
+  truck: Truck,
+  boxes: Boxes,
+  "alert-triangle": AlertTriangle,
   package: Package,
   wheat: Wheat,
   landmark: Landmark,
@@ -250,7 +260,8 @@ export function AppSidebar({
                     item.href === "/farms" ||
                     item.href === "/crops" ||
                     item.href === "/cultivation" ||
-                    item.href === "/tasks";
+                    item.href === "/tasks" ||
+                    item.href === "/inventory";
                   const isActive =
                     !item.disabled &&
                     (pathname === item.href ||

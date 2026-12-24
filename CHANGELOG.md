@@ -2,6 +2,19 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [0.6.0] - 2026-12-24 — Phase 5: Inventory, Purchasing & Supplier Management
+
+### Added
+- **Organization Policy & Permissions (`src/modules/organizations/` & `src/lib/auth/`)**: Added `Organization.preferences.allowNegativeInventory` (`default: false`) to Organization Creation and Settings UI, extended `AuditLogModel` `resourceType` with `"inventory" | "warehouse" | "supplier" | "procurement"`, and updated `Farm Manager` role permissions (`inventory.manage`, `purchasing.view`, `warehouses.manage`).
+- **Database Models (`src/modules/warehouses/models/`, `src/modules/inventory/models/`, `src/modules/purchasing/models/`)**: Implemented all 9 tenant-scoped models: `WarehouseModel`, `InventoryCategoryModel`, `InventoryItemModel`, `InventoryBatchModel`, `InventoryTransactionModel`, `SupplierModel`, `PurchaseOrderModel`, `PurchaseOrderItemModel`, and `GoodsReceiptModel`.
+- **Transactional Stock & Procurement Engines (`src/modules/inventory/services/` & `src/modules/purchasing/services/`)**:
+  - `applyInventoryMovementTx` ensures every balance adjustment creates a paired `InventoryTransaction` inside `withTransaction()`, supports FEFO batch allocation, updates weighted `averageUnitCost`, and enforces `allowNegativeInventory`.
+  - Atomic inter-warehouse `transferInventoryStock` preserving batch numbers, expiry dates, and unit cost across warehouses.
+  - Full PO lifecycle (`draft` / `requisition_pending` -> `approved` -> `ordered` -> `partially_received` -> `received`), atomic Goods Receipt (GRN) with over-receipt protection, supplier invoice & payment tracking against `outstandingBalance`, purchase returns with stock deduction, and deletion safeguards on stocked warehouses/items and obligations-linked suppliers.
+- **Cultivation Consumption Integration (`src/modules/cultivation/`)**: Extended `CultivationActivityModel` & `createCultivationActivity` to accept optional `inventoryConsumption` (`{ itemId, warehouseId, batchId?, quantity }`) deducting seeds/fertilizers/pesticides atomically (`cultivation_consumption`) and preventing deletion of stock-linked activities.
+- **API Routes & 12 UI Pages**: Added `/api/warehouses/*`, `/api/inventory/*`, `/api/purchasing/*`, Inventory Dashboard (`/inventory`), Item Listing (`/inventory/items`), Item Details (`/inventory/items/[id]`), Stock Overview (`/inventory/stock`), Stock Movements (`/inventory/movements`), Warehouses (`/inventory/warehouses`), Low-Stock Report (`/inventory/reports/low-stock`), Expiry Report (`/inventory/reports/expiry`), Suppliers (`/purchasing/suppliers`), Purchase Orders (`/purchasing/orders`), Order Details (`/purchasing/orders/[id]`), and Goods Receipts (`/purchasing/receipts`).
+- **Seed & Tests**: Extended `src/scripts/seed.ts` with warehouses, all 8 inventory categories, SKUs, suppliers, POs, GRN, batches (including low-stock and expiring samples), and transactions; added `src/__tests__/phase5-inventory-purchasing.test.ts`.
+
 ## [0.5.0] - 2026-12-24 — Phase 4: Field Operations & Task Management
 
 ### Added

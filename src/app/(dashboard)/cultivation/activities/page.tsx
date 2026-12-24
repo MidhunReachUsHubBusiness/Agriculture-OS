@@ -11,6 +11,8 @@ import {
   listCultivationCycles,
 } from "@/modules/cultivation/services/cultivation.service";
 import { listFarms } from "@/modules/farms/services/farm.service";
+import { listInventoryItems } from "@/modules/inventory/services/inventory.service";
+import { listWarehouses } from "@/modules/warehouses/services/warehouse.service";
 
 export const dynamic = "force-dynamic";
 
@@ -26,16 +28,23 @@ export default async function CultivationActivitiesPage() {
     );
   }
 
-  const [activitiesRes, cyclesRes, farmsRes, cropsRes] = await Promise.all([
-    listCultivationActivities(access.context, { page: 1, limit: 20 }),
-    listCultivationCycles(access.context, { page: 1, limit: 100 }),
-    hasPermission(access.context.permissions, "farms.view")
-      ? listFarms(access.context, { page: 1, limit: 100 })
-      : Promise.resolve({ items: [] }),
-    hasPermission(access.context.permissions, "crops.view")
-      ? listCrops(access.context, { page: 1, limit: 100 })
-      : Promise.resolve({ items: [] }),
-  ]);
+  const [activitiesRes, cyclesRes, farmsRes, cropsRes, invRes, whRes] =
+    await Promise.all([
+      listCultivationActivities(access.context, { page: 1, limit: 20 }),
+      listCultivationCycles(access.context, { page: 1, limit: 100 }),
+      hasPermission(access.context.permissions, "farms.view")
+        ? listFarms(access.context, { page: 1, limit: 100 })
+        : Promise.resolve({ items: [] }),
+      hasPermission(access.context.permissions, "crops.view")
+        ? listCrops(access.context, { page: 1, limit: 100 })
+        : Promise.resolve({ items: [] }),
+      hasPermission(access.context.permissions, "inventory.view")
+        ? listInventoryItems(access.context, { page: 1, limit: 100 })
+        : Promise.resolve({ items: [] }),
+      hasPermission(access.context.permissions, "warehouses.view")
+        ? listWarehouses(access.context, { page: 1, limit: 100 })
+        : Promise.resolve({ items: [] }),
+    ]);
 
   return (
     <div className="space-y-6">
@@ -63,6 +72,8 @@ export default async function CultivationActivitiesPage() {
         cycles={cyclesRes.items}
         farms={farmsRes.items}
         crops={cropsRes.items}
+        inventoryItems={invRes.items}
+        warehouses={whRes.items}
         canManage={hasPermission(
           access.context.permissions,
           "cultivation.manage"

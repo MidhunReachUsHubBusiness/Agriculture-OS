@@ -101,3 +101,58 @@ All Next.js App Router API routes return the standardized envelope `{ success, d
 | `GET /api/tasks/history` | `tasks.view` | Organization-wide task activity timeline feed |
 | `GET /api/tasks/stats` | `tasks.view` | Dashboard summary metrics (`byStatus`, `byPriority`, `byCategory`, `teamProductivity`) |
 | `POST /api/uploads/task-attachment` | `tasks.update \| tasks.create` | Validate magic bytes (JPEG/PNG/WEBP/PDF <= 10 MB) and upload task evidence to S3 or Cloudinary |
+
+---
+
+## Phase 5 Inventory, Warehouses & Purchasing APIs
+
+All Phase 5 routes require an authenticated organization session (`requireOrganizationContext(...)`) and enforce strict server-side `organizationId` isolation.
+
+### Warehouses (`/api/warehouses`)
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/warehouses` | `warehouses.view` | Paginated, filtered list of warehouses with batch count & stock valuation |
+| `POST /api/warehouses` | `warehouses.manage` | Create warehouse/store/bunker/cold-storage with optional farm assignment |
+| `GET /api/warehouses/[id]` | `warehouses.view` | Get warehouse details and stock summary |
+| `PATCH /api/warehouses/[id]` | `warehouses.manage` | Update warehouse details and storage controls |
+| `DELETE /api/warehouses/[id]` | `warehouses.manage` | Soft-delete warehouse (blocks if stocked batches or open POs exist) |
+
+### Inventory Categories, Items, Batches, Movements & Transfers (`/api/inventory`)
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/inventory/stats` | `inventory.view` | Inventory & procurement dashboard metrics, low-stock count, expiring batch count, & Recharts valuation series |
+| `GET /api/inventory/categories` | `inventory.view` | List organization product categories across all 8 groups |
+| `POST /api/inventory/categories` | `inventory.manage` | Create product category with batch/expiry defaults |
+| `PATCH /api/inventory/categories/[id]` | `inventory.manage` | Update category defaults |
+| `DELETE /api/inventory/categories/[id]` | `inventory.manage` | Soft-delete category (blocked if items exist) |
+| `GET /api/inventory/items` | `inventory.view` | Search/filter SKUs (supports `lowStockOnly=true` and `itemGroup`) |
+| `POST /api/inventory/items` | `inventory.manage` | Register inventory SKU with reorder threshold & costing policy |
+| `GET /api/inventory/items/[id]` | `inventory.view` | Fetch item details and aggregated on-hand valuation |
+| `PATCH /api/inventory/items/[id]` | `inventory.manage` | Update SKU configuration |
+| `DELETE /api/inventory/items/[id]` | `inventory.manage` | Soft-delete SKU (blocks if stock on hand or PO lines exist) |
+| `GET /api/inventory/batches` | `inventory.view` | Paginated batch/lot balances across warehouses (supports `expiringWithinDays`) |
+| `GET /api/inventory/movements` | `inventory.view` | Paginated immutable `InventoryTransaction` audit history |
+| `POST /api/inventory/movements` | `inventory.manage` | Execute transactional `stock_in`, `stock_out`, `adjustment_in`, or `adjustment_out` |
+| `POST /api/inventory/transfers` | `inventory.manage` | Execute atomic inter-warehouse stock transfer (`transfer_out` + `transfer_in`) |
+
+### Suppliers, Purchase Orders & Goods Receipts (`/api/purchasing`)
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/purchasing/suppliers` | `purchasing.view` | List suppliers with PO count, total spend, and outstanding AP balance |
+| `POST /api/purchasing/suppliers` | `purchasing.manage` | Register supplier directory profile |
+| `GET /api/purchasing/suppliers/[id]` | `purchasing.view` | Get supplier profile and payables summary |
+| `PATCH /api/purchasing/suppliers/[id]` | `purchasing.manage` | Update supplier profile/payment terms |
+| `DELETE /api/purchasing/suppliers/[id]` | `purchasing.manage` | Soft-delete supplier (blocks if POs or outstanding balance exist) |
+| `GET /api/purchasing/orders` | `purchasing.view` | List purchase requisitions and purchase orders |
+| `POST /api/purchasing/orders` | `purchasing.manage` | Create requisition or purchase order with line items (`PurchaseOrderItem`) |
+| `GET /api/purchasing/orders/[id]` | `purchasing.view` | Get PO details, line receipt progress, invoices, payments, & returns |
+| `POST /api/purchasing/orders/[id]/approve` | `purchasing.manage` | Approve pending requisition / PO into `ordered` |
+| `POST /api/purchasing/orders/[id]/cancel` | `purchasing.manage` | Cancel unreceived requisition or PO |
+| `POST /api/purchasing/orders/[id]/invoices` | `purchasing.manage` | Record supplier invoice and increment supplier `outstandingBalance` |
+| `POST /api/purchasing/orders/[id]/payments` | `purchasing.manage` | Record supplier payment (validates against `outstandingBalance`) |
+| `POST /api/purchasing/orders/[id]/returns` | `purchasing.manage` | Record purchase return, deduct stock atomically, & credit payables |
+| `GET /api/purchasing/receipts` | `purchasing.view` | List posted Goods Receipt Notes (GRNs) |
+| `POST /api/purchasing/receipts` | `purchasing.manage` | Receive ordered items into warehouse batches with transactional ledger updates |
+
+### Phase 3 Extension (`POST /api/cultivation/[id]/activities`)
+- Accepts optional `inventoryConsumption: { itemId, warehouseId, batchId?, quantity }` to deduct inputs atomically inside the activity transaction (`cultivation_consumption`).

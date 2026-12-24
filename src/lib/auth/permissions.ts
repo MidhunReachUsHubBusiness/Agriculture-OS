@@ -123,9 +123,12 @@ export const INITIAL_ROLE_DEFINITIONS: readonly RoleSeedDefinition[] = [
       "employees.view",
       "employees.manage",
       "inventory.view",
+      "inventory.manage",
+      "purchasing.view",
       "harvest.view",
       "harvest.manage",
       "warehouses.view",
+      "warehouses.manage",
     ],
   },
   {
