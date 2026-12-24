@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AgriCore ERP — Agriculture ERP Management System
 
-## Getting Started
+Enterprise multi-tenant Agriculture Resource Planning platform built with a modular monolithic Next.js App Router architecture.
 
-First, run the development server:
+## Technology Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Framework**: Next.js `16.5.3` (App Router, Turbopack, TypeScript strict mode)
+- **UI & Styling**: React `19.3.1`, Tailwind CSS v4, `shadcn/ui` (`@base-ui/react`), Lucide Icons, Sonner
+- **Tables & Forms**: TanStack Table (`@tanstack/react-table` v8), React Hook Form, Zod
+- **Analytics (Upcoming)**: Recharts
+- **Database**: MongoDB Atlas with Mongoose ODM
+- **Authentication (Phase 1)**: Auth.js (`next-auth` v5)
+- **Testing**: Vitest (`vitest run`)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Quick Start
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Install dependencies**:
+   ```bash
+   npm install
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. **Configure environment variables**:
+   Copy `.env.example` to `.env.local` and set your `MONGODB_URI` (MongoDB Atlas connection string), `AUTH_SECRET`, and storage credentials as needed:
+   ```bash
+   copy .env.example .env.local
+   ```
 
-## Learn More
+3. **Run development server**:
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000).
 
-To learn more about Next.js, take a look at the following resources:
+4. **Verification scripts**:
+   ```bash
+   npm run typecheck
+   npm run lint
+   npm test
+   npm run build
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Current Status
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Phase 0 (Completed)**: Project scaffolding, modular folder architecture, database & schema conventions, environment validation, RBAC/tenant contracts, UI layout & shared component library, initial pages, health endpoint, unit tests, and foundational documentation.
 
-## Deploy on Vercel
+## Documentation Index
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [PROJECT_ARCHITECTURE.md](./PROJECT_ARCHITECTURE.md) — Modular monolith layout, separation of concerns, and multi-tenant isolation model
+- [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) — Mongoose connection lifecycle, base schema conventions, `organizationId` isolation, and index standards
+- [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — Standardized API response envelopes, error handling, and Phase 0 endpoints
+- [DEVELOPMENT_PHASES.md](./DEVELOPMENT_PHASES.md) — Phased implementation roadmap (Phases 0–7)
+- [CHANGELOG.md](./CHANGELOG.md) — Release and phase change history

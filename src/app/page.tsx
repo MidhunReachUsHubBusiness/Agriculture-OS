@@ -1,69 +1,177 @@
-import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Database,
+  Layers,
+  Lock,
+  ShieldCheck,
+  Sprout,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { APP_CONFIG } from "@/constants/app";
+import { cn } from "@/lib/utils";
 
-export default function Home() {
+const ARCHITECTURE_PILLARS = [
+  {
+    icon: Layers,
+    title: "Modular Monolithic Architecture",
+    description:
+      "Cleanly isolated domain boundaries for farms, agronomy, inventory, harvest, commercial operations, and finance inside a unified Next.js App Router codebase.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Multi-Tenant Data Isolation",
+    description:
+      "Every organization-owned Mongoose schema enforces a mandatory, indexed organizationId reference paired with server-side tenant scope assertions.",
+  },
+  {
+    icon: Lock,
+    title: "Security & RBAC Foundation",
+    description:
+      "Structured role-permission matrices, Zod input validation, standardized error boundaries, and Auth.js contracts ready for credential authentication in Phase 1.",
+  },
+  {
+    icon: Database,
+    title: "MongoDB Atlas & Transactions",
+    description:
+      "Serverless-safe connection caching, health probes, standardized compound indexes, and replica-set transaction helpers for atomic multi-document operations.",
+  },
+];
+
+export default function LandingPage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="flex min-h-screen flex-col bg-background">
+      <header className="border-b bg-background/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Sprout className="size-5" />
+            </div>
+            <div>
+              <span className="text-base font-semibold tracking-tight">
+                {APP_CONFIG.name}
+              </span>
+              <span className="ml-2 hidden rounded-md bg-accent px-2 py-0.5 text-[11px] font-medium text-accent-foreground sm:inline-block">
+                {APP_CONFIG.phase}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/login"
+              className={buttonVariants({ variant: "ghost", size: "sm" })}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              Sign In
+            </Link>
+            <Link
+              href="/dashboard"
+              className={buttonVariants({ variant: "default", size: "sm" })}
             >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+              Open Dashboard
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+      </header>
+
+      <main className="flex-1">
+        <section className="border-b bg-gradient-to-b from-accent/40 via-background to-background py-16 sm:py-24">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-3xl text-center">
+              <Badge variant="secondary" className="mb-4 px-3 py-1 text-xs font-medium">
+                Phase 0 Foundation Initialized
+              </Badge>
+              <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
+                Enterprise Resource Planning Built for Modern Agricultural Operations
+              </h1>
+              <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
+                A scalable, multi-tenant ERP platform engineered to unify farm assets,
+                cultivation lifecycles, workforce management, inventory control,
+                harvest logistics, sales, and agricultural finance.
+              </p>
+              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <Link
+                  href="/dashboard"
+                  className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+                >
+                  Enter Workspace Shell
+                  <ArrowRight className="size-4" />
+                </Link>
+                <Link
+                  href="/login"
+                  className={cn(
+                    buttonVariants({ variant: "outline", size: "lg" }),
+                    "w-full sm:w-auto"
+                  )}
+                >
+                  View Login Placeholder
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="py-14 sm:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="mb-10 max-w-2xl">
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                Foundational Platform Architecture
+              </h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Phase 0 establishes the shared architectural guardrails, UI shell,
+                and database conventions required before implementing domain modules.
+              </p>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2">
+              {ARCHITECTURE_PILLARS.map((pillar) => {
+                const Icon = pillar.icon;
+                return (
+                  <Card key={pillar.title} className="border-border/80">
+                    <CardHeader className="flex flex-row items-start gap-3 space-y-0">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
+                        <Icon className="size-5" />
+                      </div>
+                      <div className="space-y-1">
+                        <CardTitle className="text-base">{pillar.title}</CardTitle>
+                        <CardDescription className="text-sm leading-relaxed">
+                          {pillar.description}
+                        </CardDescription>
+                      </div>
+                    </CardHeader>
+                    <CardContent />
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </main>
+
+      <footer className="border-t bg-card/50 py-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+          <p>
+            {APP_CONFIG.name} — {APP_CONFIG.tagline}
+          </p>
+          <div className="flex items-center gap-4">
+            <Link href="/api/health" className="hover:text-foreground hover:underline">
+              API Health Status
+            </Link>
+            <Link href="/dashboard" className="hover:text-foreground hover:underline">
+              Dashboard Shell
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
