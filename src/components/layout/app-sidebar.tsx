@@ -1,48 +1,114 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import {
   Building2,
-  CalendarRange,
+  Check,
+  ChevronsUpDown,
+  FileText,
   Landmark,
   LayoutDashboard,
+  Mail,
   Map,
   Package,
+  Plus,
   ShieldCheck,
-  ShoppingCart,
   Sprout,
+  UserCircle,
   Users,
   Wheat,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { APP_CONFIG } from "@/constants/app";
-import { ERP_NAVIGATION } from "@/constants/navigation";
-import type { NavItem } from "@/types";
+import { ERP_NAVIGATION, type ErpNavItem } from "@/constants/navigation";
+import { hasPermission } from "@/lib/auth/permissions";
+import type { AuthSessionUser } from "@/lib/auth/types";
+import { apiFetch } from "@/lib/utils/api-client";
 import { cn } from "@/lib/utils";
+import type { UserOrganizationSummary } from "@/modules/organizations/services/organization.service";
 
-const NAV_ICON_MAP: Record<NavItem["iconName"], typeof LayoutDashboard> = {
+const NAV_ICON_MAP: Record<ErpNavItem["iconName"], typeof LayoutDashboard> = {
   "layout-dashboard": LayoutDashboard,
   "building-2": Building2,
+  users: Users,
+  "shield-check": ShieldCheck,
+  mail: Mail,
+  "file-text": FileText,
+  "user-circle": UserCircle,
   map: Map,
   sprout: Sprout,
-  "calendar-range": CalendarRange,
   package: Package,
-  users: Users,
   wheat: Wheat,
-  "shopping-cart": ShoppingCart,
   landmark: Landmark,
-  "shield-check": ShieldCheck,
 };
 
 export function AppSidebar({
+  sessionUser,
+  organizations,
   onNavigate,
   className,
 }: {
+  sessionUser: AuthSessionUser;
+  organizations: UserOrganizationSummary[];
   onNavigate?: () => void;
   className?: string;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { update } = useSession();
+  const [switchingOrgId, setSwitchingOrgId] = useState<string | null>(null);
+
+  const activeOrganizations = organizations.filter(
+    (org) => org.membershipStatus === "active"
+  );
+
+  const handleSwitchOrganization = async (organizationId: string) => {
+    if (organizationId === sessionUser.activeOrganizationId || switchingOrgId) {
+      return;
+    }
+
+    setSwitchingOrgId(organizationId);
+    try {
+      const { data } = await apiFetch<UserOrganizationSummary>(
+        "/api/organizations/switch",
+        {
+          method: "POST",
+          body: JSON.stringify({ organizationId }),
+        }
+      );
+
+      await update({
+        activeOrganizationId: data.organizationId,
+        activeOrganizationName: data.name,
+        activeRoleId: data.roleId,
+        activeRoleName: data.roleName,
+        permissions: data.permissions,
+      });
+
+      toast.success(`Switched workspace to ${data.name}`);
+      onNavigate?.();
+      router.refresh();
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to switch organization"
+      );
+    } finally {
+      setSwitchingOrgId(null);
+    }
+  };
 
   return (
     <aside
@@ -66,85 +132,161 @@ export function AppSidebar({
         </div>
       </div>
 
-      <div className="border-b border-sidebar-border px-4 py-3">
-        <div className="rounded-lg border border-sidebar-border bg-background/80 px-3 py-2">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Tenant Context
-          </p>
-          <p className="mt-0.5 truncate text-xs font-medium text-foreground">
-            Foundation Shell (Phase 0)
-          </p>
-        </div>
+      <div className="border-b border-sidebar-border px-3 py-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-background/90 px-3 py-2 text-left transition-colors hover:bg-background"
+              />
+            }
+          >
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Active Organization
+              </p>
+              <p className="mt-0.5 truncate text-xs font-semibold text-foreground">
+                {sessionUser.activeOrganizationName ?? "No Organization Selected"}
+              </p>
+              {sessionUser.activeRoleName && (
+                <p className="truncate text-[11px] text-primary">
+                  {sessionUser.activeRoleName}
+                </p>
+              )}
+            </div>
+            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-60">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Your Organizations</DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            {activeOrganizations.length === 0 ? (
+              <DropdownMenuItem disabled>
+                No active organizations
+              </DropdownMenuItem>
+            ) : (
+              activeOrganizations.map((org) => {
+                const isCurrent =
+                  org.organizationId === sessionUser.activeOrganizationId;
+                return (
+                  <DropdownMenuItem
+                    key={org.organizationId}
+                    disabled={Boolean(switchingOrgId)}
+                    onClick={() => handleSwitchOrganization(org.organizationId)}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium">{org.name}</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {org.roleName}
+                      </p>
+                    </div>
+                    {isCurrent && <Check className="size-3.5 text-primary" />}
+                  </DropdownMenuItem>
+                );
+              })
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              render={<Link href="/organizations/new" onClick={onNavigate} />}
+            >
+              <Plus className="size-4" />
+              <span>Create Organization</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              render={<Link href="/organizations/select" onClick={onNavigate} />}
+            >
+              <Building2 className="size-4" />
+              <span>Manage Workspaces</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {ERP_NAVIGATION.map((group) => (
-          <div key={group.label} className="space-y-1.5">
-            <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              {group.label}
-            </p>
-            <ul className="space-y-1">
-              {group.items.map((item) => {
-                const Icon = NAV_ICON_MAP[item.iconName];
-                const isActive = !item.disabled && pathname === item.href;
+        {ERP_NAVIGATION.map((group) => {
+          const visibleItems = group.items.filter((item) => {
+            if (!item.requiredPermission) return true;
+            if (!sessionUser.activeOrganizationId) return false;
+            return hasPermission(sessionUser.permissions, item.requiredPermission);
+          });
 
-                if (item.disabled) {
+          if (visibleItems.length === 0) return null;
+
+          return (
+            <div key={group.label} className="space-y-1.5">
+              <p className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {group.label}
+              </p>
+              <ul className="space-y-1">
+                {visibleItems.map((item) => {
+                  const Icon = NAV_ICON_MAP[item.iconName];
+                  const isActive =
+                    !item.disabled &&
+                    (pathname === item.href ||
+                      (item.href !== "/dashboard" &&
+                        pathname.startsWith(`${item.href}/`)));
+
+                  if (item.disabled) {
+                    return (
+                      <li key={item.title}>
+                        <div
+                          aria-disabled="true"
+                          className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground/75"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <Icon className="size-4 shrink-0 opacity-70" />
+                            <span className="truncate">{item.title}</span>
+                          </span>
+                          {item.badge && (
+                            <Badge
+                              variant="outline"
+                              className="h-5 px-1.5 text-[10px] font-normal text-muted-foreground"
+                            >
+                              {item.badge}
+                            </Badge>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  }
+
                   return (
                     <li key={item.title}>
-                      <div
-                        aria-disabled="true"
-                        className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs text-muted-foreground/75"
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        className={cn(
+                          "flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+                          isActive
+                            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                            : "text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                        )}
                       >
                         <span className="flex min-w-0 items-center gap-2.5">
-                          <Icon className="size-4 shrink-0 opacity-70" />
+                          <Icon className="size-4 shrink-0 text-primary" />
                           <span className="truncate">{item.title}</span>
                         </span>
                         {item.badge && (
-                          <Badge
-                            variant="outline"
-                            className="h-5 px-1.5 text-[10px] font-normal text-muted-foreground"
-                          >
+                          <Badge variant="secondary" className="text-[10px]">
                             {item.badge}
                           </Badge>
                         )}
-                      </div>
+                      </Link>
                     </li>
                   );
-                }
-
-                return (
-                  <li key={item.title}>
-                    <Link
-                      href={item.href}
-                      onClick={onNavigate}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                          : "text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                      )}
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <Icon className="size-4 shrink-0 text-primary" />
-                        <span className="truncate">{item.title}</span>
-                      </span>
-                      {item.badge && (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {item.badge}
-                        </Badge>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+                })}
+              </ul>
+            </div>
+          );
+        })}
       </nav>
 
       <div className="border-t border-sidebar-border px-4 py-3 text-xs text-muted-foreground">
         <div className="flex items-center justify-between">
-          <span>{APP_CONFIG.phase}</span>
+          <span>Phase 1 — Auth & Orgs</span>
           <span className="font-mono text-[11px]">v{APP_CONFIG.version}</span>
         </div>
       </div>

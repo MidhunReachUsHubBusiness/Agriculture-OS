@@ -2,74 +2,58 @@
 
 ## Architectural Style
 
-AgriCore ERP uses a **Modular Monolithic Architecture** inside a single Next.js App Router application. Next.js handles both frontend rendering (Server and Client Components) and backend execution (Route Handlers, Server Actions, database access, and validation) without any separate Express or Django service.
+AgriCore ERP uses a **Modular Monolithic Architecture** inside a single Next.js App Router application. Next.js handles both frontend rendering (Server and Client Components) and backend execution (Route Handlers, Auth.js callbacks, `proxy.ts` request protection, database access, and validation) without any separate Express or Django service.
 
-## Directory Layout
+## Directory Layout (Phase 1)
 
 ```text
 src/
+  proxy.ts                    # Next.js 16 route & API protection via Auth.js
   app/
-    (auth)/
-      layout.tsx            # Centered auth route shell
-      login/page.tsx        # Phase 0 validated login UI placeholder
-    (dashboard)/
-      layout.tsx            # Responsive ERP workspace shell
-      dashboard/
-        page.tsx            # Phase 0 platform readiness overview
-        loading.tsx         # Streaming skeleton fallback
-        error.tsx           # Segment error boundary
+    (auth)/                   # Public auth UI: /login, /register, /forgot-password, /reset-password
+    (dashboard)/              # Authenticated ERP shell: /dashboard, /organizations/*, /settings/*, /profile
+    invitations/accept/       # Invitation verification & acceptance flow
     api/
-      health/route.ts       # System & MongoDB readiness endpoint
-    layout.tsx              # Root layout, fonts, TooltipProvider, Toaster
-    page.tsx                # Public landing page
-    not-found.tsx           # 404 route fallback
-    error.tsx               # App error boundary
-    global-error.tsx        # Root document error boundary
-  components/
-    ui/                     # shadcn/ui primitives (Base UI + Tailwind v4)
-    layout/                 # AppSidebar, AppNavbar, DashboardShell, PageHeader, AppBreadcrumb, MainContainer
-    shared/                 # DataTable, FormModal, ConfirmDialog, FormFieldWrapper, StatCard, Loading/Empty/Error states
-  modules/                  # Isolated business module boundaries (populated in Phases 1–7)
+      auth/                   # Auth.js [...nextauth], register, forgot-password, reset-password
+      organizations/          # List/create, current org settings, switch active org
+      memberships/            # List, role update, suspend, reactivate, remove
+      roles/                  # List, create, update permissions, delete custom roles
+      invitations/            # List, create, preview, accept, revoke
+      profile/                # Profile update & password change
+      uploads/logo/           # Validated S3 / Cloudinary logo upload
+      audit-logs/             # Tenant-scoped audit trail
+      health/                 # System & MongoDB readiness probe
+  modules/
     auth/
+      models/                 # UserModel, AuditLogModel
+      schemas/                # Register, login, forgot/reset password, profile Zod schemas
+      services/               # auth.service.ts, audit.service.ts
+      components/             # ProfileSettingsView
+      utils/                  # scrypt password hashing & SHA-256 opaque token helpers
     organizations/
-    farms/
-    crops/
-    cultivation/
-    inventory/
-    employees/
-    harvest/
-    sales/
-    finance/
+      models/                 # OrganizationModel, RoleModel, MembershipModel, InvitationModel
+      schemas/                # Organization, role, membership, invitation Zod schemas
+      services/               # organization.service, role.service, membership.service, invitation.service
+      components/             # CreateOrganizationForm, OrganizationSelector, OrganizationSettingsView, MembersManagementView, RolesManagementView, InvitationsManagementView, AuditLogsView
   lib/
-    db/                     # Mongoose connection cache, transaction helper, base tenant schema factories
-    auth/                   # RBAC role matrix, permissions, and server-side TenantContext guards
-    validations/            # Shared Zod validation primitives
-    utils/                  # Error hierarchy, API response wrappers, pagination, formatting
-    env.ts                  # Zod-validated server environment configuration
-    utils.ts                # shadcn `cn` helper export
-  models/                   # Central model convention exports
-  services/                 # Cross-cutting server services (e.g. health.service.ts)
-  hooks/                    # Client hooks (useDebounce, useIsMobile)
-  types/                    # Shared TypeScript contracts
-  constants/                # Application configuration and navigation registry
-  __tests__/                # Vitest unit tests
+    auth/                     # Auth.js config/handlers, server-session resolver, granular permissions & tenant guards
+    db/                       # Mongoose connection cache, transaction wrapper, base tenant schema factories
+    storage/                  # Magic-byte image validator & S3/Cloudinary uploader
+    validations/              # Shared Zod primitives
+    utils/                    # Typed errors, API envelopes, pagination, formatting
+  scripts/
+    seed.ts                   # Idempotent multi-tenant development seed script
 ```
 
-## Layering & Separation of Concerns
+## Authentication & Server-Side Tenant Isolation
 
-1. **Presentation Layer (`src/app/`, `src/components/`)**:
-   - Server Components load server state through `src/services/` or `src/modules/<domain>/services/`.
-   - Client Components handle interactivity, React Hook Form state, TanStack Table rendering, and modals.
-   - Database queries and Mongoose models are **never** imported inside React Client Components.
-2. **API / Transport Layer (`src/app/api/`)**:
-   - Thin Route Handlers parse request inputs with Zod, construct `TenantContext`, call domain services, and return standardized envelopes via `apiOk` / `apiCreated` / `handleApiError`.
-3. **Domain Module Layer (`src/modules/<domain>/`)**:
-   - Each business module owns its `models/`, `schemas/`, `services/`, `components/`, `types/`, and `utils/`.
-4. **Core Infrastructure (`src/lib/`)**:
-   - Centralizes MongoDB connections, transactions, RBAC matrices, tenant query guards, Zod primitives, and typed errors.
-
-## Multi-Tenant Isolation Model
-
-- Every organization-owned record stores an immutable `organizationId` referencing `Organization`.
-- Server-side `buildTenantContext()` extracts `organizationId` strictly from the authenticated server session—never from client-supplied body fields or query params.
-- `withTenantFilter(organizationId, filter)` injects `{ organizationId, deletedAt: null }` into queries, and `assertRecordBelongsToTenant()` validates ownership on single-document reads/updates.
+1. **Auth.js + `src/proxy.ts`**:
+   - Uses Auth.js v5 Credentials provider with `scrypt` password hashing (`src/modules/auth/utils/crypto.ts`).
+   - `src/proxy.ts` blocks unauthenticated requests to protected dashboard routes (redirecting to `/login`) and protected API routes (`401 UNAUTHORIZED`).
+2. **Live Database Membership & Permission Resolution (`src/lib/auth/server-session.ts`)**:
+   - Route Handlers and Server Components call `requireOrganizationContext(requiredPermission)`.
+   - Rather than trusting stale JWT claims or client parameters, `resolveServerTenantContext()` loads the live `User`, active `Membership`, active `Organization`, and assigned `Role.permissions` directly from MongoDB.
+   - Suspended users, suspended/removed memberships, or edited role permissions take effect immediately on the server.
+3. **Permission-Based Authorization (Not Role-Name Checks)**:
+   - Every operation asserts an explicit granular permission (`organization.manage`, `users.manage`, `roles.manage`, `invitations.manage`, `audit.view`, etc.) from `Role.permissions`.
+   - Every single-document update/delete additionally asserts `assertRecordBelongsToTenant(record.organizationId, context.organizationId)` so cross-organization ID manipulation is rejected with `403 Forbidden`.

@@ -1,17 +1,15 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
-  CheckCircle2,
-  Database,
-  HardDrive,
-  Layers,
+  Building2,
+  KeyRound,
+  Mail,
+  Plus,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
-import {
-  ModuleReadinessTable,
-  type PlatformModuleRow,
-} from "@/components/shared/module-readiness-table";
 import { StatCard } from "@/components/shared/stat-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,194 +20,215 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { getSystemHealth } from "@/services/health.service";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getOptionalServerSession } from "@/lib/auth/server-session";
+import { listUserOrganizations } from "@/modules/organizations/services/organization.service";
+import { MembershipModel } from "@/modules/organizations/models/membership.model";
+import { RoleModel } from "@/modules/organizations/models/role.model";
+import { InvitationModel } from "@/modules/organizations/models/invitation.model";
+import { Types } from "mongoose";
+import { connectToDatabase } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-const MODULE_ARCHITECTURE_ROWS: PlatformModuleRow[] = [
-  {
-    moduleName: "Database & Tenant Core",
-    folder: "src/lib/db/",
-    targetPhase: "Phase 0",
-    status: "Foundation Ready",
-    responsibility: "Mongoose connection cache, transactions, organizationId schemas & indexes",
-  },
-  {
-    moduleName: "RBAC & Tenant Guards",
-    folder: "src/lib/auth/",
-    targetPhase: "Phase 0 / Phase 1",
-    status: "Foundation Ready",
-    responsibility: "Role permission matrix and strict organizationId query filters",
-  },
-  {
-    moduleName: "Authentication & Users",
-    folder: "src/modules/auth/",
-    targetPhase: "Phase 1",
-    status: "Planned",
-    responsibility: "Auth.js credentials, password hashing, user accounts, and audit logs",
-  },
-  {
-    moduleName: "Organizations",
-    folder: "src/modules/organizations/",
-    targetPhase: "Phase 1–2",
-    status: "Planned",
-    responsibility: "Tenant registration, settings, and workspace lifecycle",
-  },
-  {
-    moduleName: "Farms & Land Plots",
-    folder: "src/modules/farms/",
-    targetPhase: "Phase 2",
-    status: "Planned",
-    responsibility: "Farm estates, plot mapping, acreage constraints, soil & irrigation metadata",
-  },
-  {
-    moduleName: "Crops & Cultivation",
-    folder: "src/modules/crops/",
-    targetPhase: "Phase 3",
-    status: "Planned",
-    responsibility: "Crop catalog, seasonal cultivation cycles, and field activity logs",
-  },
-  {
-    moduleName: "Workforce & Inventory",
-    folder: "src/modules/inventory/",
-    targetPhase: "Phase 4",
-    status: "Planned",
-    responsibility: "Employees, suppliers, agricultural inputs, and stock ledgers",
-  },
-  {
-    moduleName: "Harvest & Warehouses",
-    folder: "src/modules/harvest/",
-    targetPhase: "Phase 5",
-    status: "Planned",
-    responsibility: "Procurement GRNs, harvest grading, and warehouse batch storage",
-  },
-  {
-    moduleName: "Sales & Finance",
-    folder: "src/modules/finance/",
-    targetPhase: "Phases 6–7",
-    status: "Planned",
-    responsibility: "Customers, sales fulfillment, AP/AR ledgers, and analytics",
-  },
-];
+export default async function DashboardOverviewPage() {
+  const sessionUser = await getOptionalServerSession();
+  if (!sessionUser) {
+    redirect("/login");
+  }
 
-export default async function DashboardPlaceholderPage() {
-  const health = await getSystemHealth();
+  const organizations = await listUserOrganizations(sessionUser.id);
 
-  const dbLabel = !health.database.configured
-    ? "Awaiting URI"
-    : health.database.connected
-      ? "Connected"
-      : "Connection Error";
+  if (!sessionUser.activeOrganizationId) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={`Welcome, ${sessionUser.name}`}
+          description="Create your first organization or select an existing workspace to begin configuring your team and roles."
+          breadcrumbs={[{ label: "Dashboard" }]}
+          actions={
+            <Link
+              href="/organizations/new"
+              className={buttonVariants({ size: "sm" })}
+            >
+              <Plus className="size-4" />
+              Create Organization
+            </Link>
+          }
+        />
 
-  const dbSubtitle = !health.database.configured
-    ? "Add MONGODB_URI in .env.local to connect Atlas"
-    : health.database.connected
-      ? `Ping ${health.database.latencyMs}ms via Mongoose`
-      : health.database.message;
+        <EmptyState
+          icon={Building2}
+          title="No active organization selected"
+          description="Every agricultural workflow in AgriCore ERP operates within an isolated organization tenant. Create a new organization or switch into one you have been invited to."
+          actionLabel={
+            organizations.length > 0
+              ? "Select Organization"
+              : "Create Organization"
+          }
+          actionHref={
+            organizations.length > 0
+              ? "/organizations/select"
+              : "/organizations/new"
+          }
+        />
+      </div>
+    );
+  }
+
+  await connectToDatabase();
+  const orgObjectId = new Types.ObjectId(sessionUser.activeOrganizationId);
+
+  const [memberCount, roleCount, pendingInvitesCount] = await Promise.all([
+    MembershipModel.countDocuments({
+      organizationId: orgObjectId,
+      status: "active",
+      deletedAt: null,
+    }),
+    RoleModel.countDocuments({
+      organizationId: orgObjectId,
+      deletedAt: null,
+    }),
+    InvitationModel.countDocuments({
+      organizationId: orgObjectId,
+      status: "pending",
+      deletedAt: null,
+    }),
+  ]);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="ERP Platform Overview"
-        description="Phase 0 foundation shell verifying layout responsiveness, environment validation, database readiness, and modular boundaries."
-        badge="Phase 0 Placeholder"
+        title={sessionUser.activeOrganizationName ?? "Organization Overview"}
+        description="Multi-tenant authentication, organization workspace, membership, and permission foundation."
+        badge={sessionUser.activeRoleName ?? "Member"}
         breadcrumbs={[
           { label: "Home", href: "/" },
           { label: "Dashboard" },
         ]}
         actions={
-          <Link
-            href="/api/health"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            Inspect Health JSON
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/organizations/select"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Switch Organization
+            </Link>
+            {hasPermission(sessionUser.permissions, "invitations.manage") && (
+              <Link
+                href="/settings/invitations"
+                className={buttonVariants({ size: "sm" })}
+              >
+                Invite Team Member
+              </Link>
+            )}
+          </div>
         }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          title="MongoDB Atlas"
-          value={dbLabel}
-          subtitle={dbSubtitle}
-          badge={health.database.connected ? "Live" : "Config"}
-          icon={Database}
+          title="Active Workspace"
+          value={sessionUser.activeOrganizationName ?? "—"}
+          subtitle={`${organizations.length} total membership(s)`}
+          badge="Tenant"
+          icon={Building2}
         />
         <StatCard
-          title="Tenant Guardrails"
-          value="Enforced"
-          subtitle="Schema organizationId & index conventions active"
-          badge="Core"
-          icon={ShieldCheck}
+          title="Your Permissions"
+          value={sessionUser.permissions.length}
+          subtitle={`Assigned role: ${sessionUser.activeRoleName ?? "—"}`}
+          badge="RBAC"
+          icon={KeyRound}
         />
         <StatCard
-          title="Object Storage"
-          value={health.storage.configured ? "Configured" : "Pending"}
-          subtitle="S3 / Cloudinary credentials optional in Phase 0"
-          badge="Adapter"
-          icon={HardDrive}
+          title="Active Members"
+          value={memberCount}
+          subtitle="Active users inside this organization"
+          badge="Team"
+          icon={Users}
         />
         <StatCard
-          title="Business Modules"
-          value="0 Active"
-          subtitle="Domain logic begins in Phase 1 upon approval"
-          badge="Phase 0"
-          icon={Layers}
+          title="Roles & Invitations"
+          value={`${roleCount} / ${pendingInvitesCount}`}
+          subtitle="Configured roles / pending invites"
+          badge="Access"
+          icon={Mail}
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
           <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-base">
-                  Modular Monolith Registry
-                </CardTitle>
-                <CardDescription>
-                  Interactive TanStack Table foundation previewing module boundaries
-                  and phase sequencing.
-                </CardDescription>
-              </div>
-              <Badge variant="secondary">TanStack Table v8</Badge>
-            </div>
+            <CardTitle className="text-base">
+              Granted Permissions ({sessionUser.activeRoleName})
+            </CardTitle>
+            <CardDescription>
+              Server-enforced permissions resolved dynamically from your active
+              organization membership.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <ModuleReadinessTable data={MODULE_ARCHITECTURE_ROWS} />
+          <CardContent className="flex flex-wrap gap-1.5">
+            {sessionUser.permissions.map((perm) => (
+              <Badge
+                key={perm}
+                variant="outline"
+                className="font-mono text-[11px]"
+              >
+                {perm}
+              </Badge>
+            ))}
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Phase 0 Verification</CardTitle>
-              <CardDescription>
-                Core capabilities verified in this foundation release.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              {[
-                "Next.js App Router + TypeScript strict mode",
-                "Tailwind CSS v4 + shadcn/ui component primitives",
-                "Zod environment & API input validation helpers",
-                "Mongoose connection singleton & transaction helper",
-                "Responsive sidebar, navbar, breadcrumb & modals",
-              ].map((item) => (
-                <div key={item} className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
-                  <span className="text-muted-foreground">{item}</span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          <EmptyState
-            title="No operational records yet"
-            description="Business modules (farms, crops, inventory, harvest, sales, and finance) are intentionally excluded from Phase 0 so the foundation remains clean and unpolluted."
-          />
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Organization Administration
+            </CardTitle>
+            <CardDescription>
+              Quick access to authorized Phase 1 administration sections.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2.5 sm:grid-cols-2">
+            {hasPermission(sessionUser.permissions, "organization.view") && (
+              <Link
+                href="/settings/organization"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Building2 className="size-4" />
+                Organization Settings
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "users.view") && (
+              <Link
+                href="/settings/users"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Users className="size-4" />
+                Users & Memberships
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "roles.view") && (
+              <Link
+                href="/settings/roles"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <ShieldCheck className="size-4" />
+                Roles & Permissions
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "invitations.view") && (
+              <Link
+                href="/settings/invitations"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Mail className="size-4" />
+                Invitations
+              </Link>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -115,9 +115,11 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealthStatus> {
 /**
  * Executes an atomic multi-document workflow inside a MongoDB transaction session.
  * Requires a MongoDB replica set (standard on MongoDB Atlas).
+ * Falls back gracefully only when running against a standalone local MongoDB
+ * server that explicitly rejects transaction numbers.
  */
 export async function withTransaction<T>(
-  work: (session: ClientSession) => Promise<T>
+  work: (session?: ClientSession) => Promise<T>
 ): Promise<T> {
   const instance = await connectToDatabase();
   const session = await instance.startSession();
@@ -128,6 +130,20 @@ export async function withTransaction<T>(
       result = await work(session);
     });
     return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? (error as { code?: number }).code
+        : undefined;
+
+    if (
+      code === 20 ||
+      message.includes("Transaction numbers are only allowed on a replica set")
+    ) {
+      return work(undefined);
+    }
+    throw error;
   } finally {
     await session.endSession();
   }

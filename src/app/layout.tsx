@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AuthSessionProvider } from "@/components/providers/auth-session-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APP_CONFIG } from "@/constants/app";
@@ -34,10 +35,12 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
-        <TooltipProvider>
-          {children}
-          <Toaster richColors closeButton position="top-right" />
-        </TooltipProvider>
+        <AuthSessionProvider>
+          <TooltipProvider>
+            {children}
+            <Toaster richColors closeButton position="top-right" />
+          </TooltipProvider>
+        </AuthSessionProvider>
       </body>
     </html>
   );

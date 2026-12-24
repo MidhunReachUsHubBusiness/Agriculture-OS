@@ -12,6 +12,7 @@ import {
   assertRecordBelongsToTenant,
   buildTenantContext,
   hasPermission,
+  INITIAL_ROLE_MAP,
   withTenantFilter,
 } from "@/lib/auth";
 import { createTenantSchema, type TenantDocumentFields } from "@/lib/db/base-schema";
@@ -83,35 +84,45 @@ describe("Phase 0 Foundation - Environment Validation", () => {
   });
 });
 
-describe("Phase 0 Foundation - Multi-Tenant & RBAC Contracts", () => {
+describe("Phase 0 & Phase 1 - Multi-Tenant & Granular RBAC Contracts", () => {
   const sampleUser = {
     id: "user_1",
     email: "manager@example.com",
     name: "Farm Manager",
-    organizationId: "org_abc",
-    organizationName: "Green Valley Farms",
-    role: "FARM_MANAGER" as const,
-    permissions: ["farms:read", "farms:write", "crops:read"] as const,
+    activeOrganizationId: "org_abc",
+    activeOrganizationName: "Green Valley Farms",
+    activeRoleId: "role_fm",
+    activeRoleName: "Farm Manager",
+    permissions: ["farms.view", "farms.create", "crops.view"] as const,
   };
 
   it("builds strict TenantContext and rejects unauthenticated or unscoped sessions", () => {
     expect(() => buildTenantContext(null)).toThrow(UnauthorizedError);
     expect(() =>
-      buildTenantContext({ ...sampleUser, organizationId: "", permissions: [...sampleUser.permissions] })
+      buildTenantContext({
+        ...sampleUser,
+        activeOrganizationId: null,
+        permissions: [...sampleUser.permissions],
+      })
     ).toThrow(ForbiddenError);
 
     const ctx = buildTenantContext(
       { ...sampleUser, permissions: [...sampleUser.permissions] },
-      "farms:write"
+      "farms.create"
     );
     expect(ctx.organizationId).toBe("org_abc");
     expect(ctx.userId).toBe("user_1");
   });
 
-  it("enforces RBAC permissions cleanly", () => {
-    expect(hasPermission("OWNER", "organization:manage")).toBe(true);
-    expect(hasPermission("VIEWER", "farms:write")).toBe(false);
-    expect(() => assertPermission("VIEWER", "finance:write")).toThrow(ForbiddenError);
+  it("enforces granular permissions cleanly", () => {
+    const ownerPerms = INITIAL_ROLE_MAP["organization-owner"].permissions;
+    const workerPerms = INITIAL_ROLE_MAP["field-worker"].permissions;
+
+    expect(hasPermission(ownerPerms, "organization.manage")).toBe(true);
+    expect(hasPermission(workerPerms, "farms.create")).toBe(false);
+    expect(() => assertPermission(workerPerms, "finance.manage")).toThrow(
+      ForbiddenError
+    );
   });
 
   it("injects organizationId and soft-delete filters into database queries", () => {

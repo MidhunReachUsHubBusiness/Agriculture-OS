@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, LogIn, Menu, Shield } from "lucide-react";
+import { signOut } from "next-auth/react";
+import {
+  Building2,
+  LogOut,
+  Menu,
+  Plus,
+  Shield,
+  UserCircle,
+} from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,12 +22,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { APP_CONFIG } from "@/constants/app";
+import type { AuthSessionUser } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "AG";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function AppNavbar({
+  sessionUser,
   onOpenMobileMenu,
 }: {
+  sessionUser: AuthSessionUser;
   onOpenMobileMenu: () => void;
 }) {
   return (
@@ -36,32 +53,35 @@ export function AppNavbar({
         </Button>
 
         <div className="hidden items-center gap-2 sm:flex">
-          <Badge variant="outline" className="gap-1.5 border-primary/25 bg-accent/60 text-accent-foreground">
+          <Badge
+            variant="outline"
+            className="gap-1.5 border-primary/25 bg-accent/60 text-accent-foreground"
+          >
             <Shield className="size-3 text-primary" />
-            <span>Multi-Tenant Ready</span>
+            <span>
+              {sessionUser.activeOrganizationName
+                ? sessionUser.activeOrganizationName
+                : "No Active Organization"}
+            </span>
           </Badge>
-          <span className="text-xs text-muted-foreground">
-            {APP_CONFIG.phase}
-          </span>
+          {sessionUser.activeRoleName && (
+            <span className="text-xs text-muted-foreground">
+              Role: <strong className="font-medium text-foreground">{sessionUser.activeRoleName}</strong>
+            </span>
+          )}
         </div>
       </div>
 
       <div className="flex items-center gap-2.5">
         <Link
-          href="/api/health"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "hidden text-xs sm:inline-flex")}
+          href="/organizations/new"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "sm" }),
+            "hidden sm:inline-flex"
+          )}
         >
-          System Health
-        </Link>
-
-        <Link
-          href="/login"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <LogIn className="size-3.5" />
-          <span>Sign In</span>
+          <Plus className="size-3.5" />
+          <span>New Organization</span>
         </Link>
 
         <DropdownMenu>
@@ -69,39 +89,50 @@ export function AppNavbar({
             render={
               <Button
                 variant="ghost"
-                size="icon-sm"
-                className="rounded-full"
-                aria-label="Workspace account menu"
+                size="sm"
+                className="gap-2 rounded-full pl-1.5 pr-2.5"
+                aria-label="User account menu"
               />
             }
           >
-            <Avatar className="size-8 border">
+            <Avatar className="size-7 border">
               <AvatarFallback className="bg-accent text-xs font-semibold text-primary">
-                AC
+                {getInitials(sessionUser.name)}
               </AvatarFallback>
             </Avatar>
+            <span className="hidden max-w-32 truncate text-xs font-medium sm:inline">
+              {sessionUser.name}
+            </span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuGroup>
               <DropdownMenuLabel>
                 <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-foreground">
-                    Foundation Workspace
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {sessionUser.name}
                   </p>
-                  <p className="text-[11px] font-normal text-muted-foreground">
-                    Auth.js activates in Phase 1
+                  <p className="truncate text-[11px] font-normal text-muted-foreground">
+                    {sessionUser.email}
                   </p>
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/dashboard" />}>
-              <Building2 className="size-4" />
-              <span>Dashboard Overview</span>
+            <DropdownMenuItem render={<Link href="/profile" />}>
+              <UserCircle className="size-4" />
+              <span>User Profile & Password</span>
             </DropdownMenuItem>
-            <DropdownMenuItem render={<Link href="/login" />}>
-              <LogIn className="size-4" />
-              <span>Login Preview</span>
+            <DropdownMenuItem render={<Link href="/organizations/select" />}>
+              <Building2 className="size-4" />
+              <span>Switch Organization</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => signOut({ callbackUrl: "/login" })}
+            >
+              <LogOut className="size-4" />
+              <span>Sign Out</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

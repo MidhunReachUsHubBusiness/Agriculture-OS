@@ -1,9 +1,25 @@
+import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { getOptionalServerSession } from "@/lib/auth/server-session";
+import { listUserOrganizations } from "@/modules/organizations/services/organization.service";
 
-export default function DashboardLayout({
+export const dynamic = "force-dynamic";
+
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <DashboardShell>{children}</DashboardShell>;
+  const sessionUser = await getOptionalServerSession();
+  if (!sessionUser) {
+    redirect("/login");
+  }
+
+  const organizations = await listUserOrganizations(sessionUser.id);
+
+  return (
+    <DashboardShell sessionUser={sessionUser} organizations={organizations}>
+      {children}
+    </DashboardShell>
+  );
 }

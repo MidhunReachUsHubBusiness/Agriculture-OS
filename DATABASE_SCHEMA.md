@@ -1,57 +1,54 @@
 # Database Schema & Mongoose Conventions
 
-## Connection Management
+## Connection & Transaction Conventions
 
-Implemented in `src/lib/db/connection.ts`:
+Implemented in `src/lib/db/connection.ts` and `src/lib/db/base-schema.ts`:
+- `connectToDatabase()` maintains a serverless-safe cached Mongoose connection.
+- `withTransaction(work)` wraps multi-document workflows (organization creation + 9 default roles + owner membership; invitation acceptance + membership activation + active organization update) in a Mongoose transaction on replica sets / MongoDB Atlas.
+- Tenant-owned collections use `createTenantSchema()` enforcing immutable indexed `organizationId`, `timestamps: true`, `createdBy`/`updatedBy`/`deletedAt`, and leading `organizationId` compound indexes.
 
-- **`connectToDatabase()`**: Serverless-safe singleton using `globalThis.__mongooseCache` to reuse active connections across Next.js hot reloads and route handlers, configured with `strictQuery: true`, `bufferCommands: false`, `maxPoolSize: 10`, and `serverSelectionTimeoutMS: 5000`.
-- **`checkDatabaseHealth()`**: Non-destructive health probe executing `{ ping: 1 }` against MongoDB Atlas when `MONGODB_URI` is configured.
-- **`withTransaction(work)`**: Wraps critical multi-document operations (such as goods receipts, harvest warehouse intake, or sales dispatch) in a Mongoose `ClientSession` transaction (requires a replica set / MongoDB Atlas).
+---
 
-## Environment Requirements
+## Phase 1 Collections
 
-Validated via `src/lib/env.ts` using Zod:
-- `MONGODB_URI`: Must start with `mongodb://` or `mongodb+srv://` when set.
-- `MONGODB_DB_NAME`: Defaults to `agriculture_erp`.
-- `requireDatabaseEnv()` throws `ConfigurationError` (HTTP `503`) if a database operation is invoked before `MONGODB_URI` is configured, allowing static builds and UI development to start cleanly.
+### 1. `users` (`UserModel` — `src/modules/auth/models/user.model.ts`)
+- **Fields**: `name`, `email` (lowercase), `passwordHash` (`select: false`), `phone`, `jobTitle`, `avatarUrl`, `status` (`active | suspended`), `activeOrganizationId` (ref `Organization`), `passwordResetTokenHash` (`select: false`), `passwordResetExpiresAt` (`select: false`), `lastLoginAt`, `emailVerifiedAt`, plus audit/timestamp fields.
+- **Indexes**:
+  - Unique partial index `{ email: 1 }` where `{ deletedAt: null }`
+  - Sparse index `{ passwordResetTokenHash: 1 }`
 
-## Reusable Model & Schema Patterns
+### 2. `organizations` (`OrganizationModel` — `src/modules/organizations/models/organization.model.ts`)
+- **Fields**: `name`, `slug`, `legalName`, `businessType`, `registrationNumber`, `taxId`, `description`, `contact` (`email`, `phone`, `website`), `address` (`line1`, `line2`, `city`, `state`, `postalCode`, `country`), `logo` (`url`, `key`, `provider`), `preferences` (`currency`, `timezone`, `areaUnit`, `weightUnit`, `fiscalYearStartMonth`, `dateFormat`), `status` (`active | archived`), `ownerId` (ref `User`).
+- **Indexes**:
+  - Unique partial index `{ slug: 1 }` where `{ deletedAt: null }`
+  - `{ ownerId: 1, status: 1 }`
 
-Implemented in `src/lib/db/base-schema.ts`:
+### 3. `roles` (`RoleModel` — `src/modules/organizations/models/role.model.ts`)
+- **Tenant-Scoped**: `organizationId` (required, immutable, indexed).
+- **Fields**: `name`, `slug`, `description`, `permissions` (`Permission[]`), `isSystem`, `isOwnerRole`.
+- **Seeded Initial Roles per Organization**:
+  `Organization Owner`, `Admin`, `Farm Manager`, `Agriculture Supervisor`, `Field Worker`, `Inventory Manager`, `Accountant`, `Sales Manager`, `Warehouse Manager`.
+- **Indexes**:
+  - `{ organizationId: 1, createdAt: -1 }`, `{ organizationId: 1, deletedAt: 1 }`
+  - Unique partial `{ organizationId: 1, slug: 1 }` and `{ organizationId: 1, name: 1 }` where `{ deletedAt: null }`.
 
-### 1. Base Schema Options (`BASE_SCHEMA_OPTIONS`)
-- `timestamps: true` (automatically maintains `createdAt` and `updatedAt`)
-- `minimize: false`
-- `toJSON` / `toObject` transforms normalize `_id` to string `id` and strip `_id` and `__v`.
+### 4. `memberships` (`MembershipModel` — `src/modules/organizations/models/membership.model.ts`)
+- **Tenant-Scoped**: `organizationId` (required, immutable, indexed).
+- **Fields**: `userId` (ref `User`), `roleId` (ref `Role`), `status` (`active | suspended`), `joinedAt`, `suspendedAt`, `suspendedReason`, `invitedBy`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, userId: 1 }` where `{ deletedAt: null }`
+  - `{ userId: 1, status: 1, deletedAt: 1 }`
 
-### 2. Tenant Field Convention (`TENANT_FIELD_DEFINITION`)
-Every organization-owned schema created via `createTenantSchema()` automatically includes:
-```ts
-organizationId: {
-  type: Schema.Types.ObjectId,
-  ref: "Organization",
-  required: true,
-  index: true,
-  immutable: true,
-}
-```
+### 5. `invitations` (`InvitationModel` — `src/modules/organizations/models/invitation.model.ts`)
+- **Tenant-Scoped**: `organizationId` (required, immutable, indexed).
+- **Fields**: `email`, `roleId` (ref `Role`), `invitedBy` (ref `User`), `tokenHash` (`select: false`, SHA-256 hash), `status` (`pending | accepted | revoked | expired`), `expiresAt`, `acceptedAt`, `acceptedBy`.
+- **Indexes**:
+  - Unique `{ tokenHash: 1 }`
+  - `{ organizationId: 1, email: 1, status: 1 }`
 
-### 3. Audit & Soft-Delete Convention (`AUDIT_FIELD_DEFINITION`)
-Every schema created via `createBaseSchema()` or `createTenantSchema()` automatically includes:
-- `createdBy`: `ObjectId` ref `User` (`default: null`)
-- `updatedBy`: `ObjectId` ref `User` (`default: null`)
-- `deletedAt`: `Date` (`default: null`) for non-destructive archival
-
-### 4. Indexing Conventions (`applyTenantIndexes`)
-Every multi-tenant schema automatically receives leading `organizationId` compound indexes:
-- `{ organizationId: 1, createdAt: -1 }`
-- `{ organizationId: 1, deletedAt: 1 }`
-- Module-specific unique or lookup indexes must also lead with `organizationId` (e.g. `{ organizationId: 1, code: 1 }`).
-
-### 5. HMR-Safe Model Registration (`getOrCreateModel`)
-All Mongoose models must be exported using `getOrCreateModel(name, schema)` to prevent `OverwriteModelError` during Next.js development HMR.
-
-## Concrete Collections Status
-
-- **Phase 0**: No domain collections are registered yet (foundation conventions only).
-- **Phase 1+**: `Organization`, `User`, `AuditLog`, and agricultural domain schemas will be documented here as each phase is implemented.
+### 6. `auditlogs` (`AuditLogModel` — `src/modules/auth/models/audit-log.model.ts`)
+- **Fields**: `organizationId` (nullable for user-level auth events), `actorUserId`, `actorEmail`, `action`, `resourceType`, `resourceId`, `metadata`, `ipAddress`, `userAgent`.
+- **Indexes**:
+  - `{ organizationId: 1, createdAt: -1 }`
+  - `{ actorUserId: 1, createdAt: -1 }`
+  - `{ organizationId: 1, action: 1, createdAt: -1 }`

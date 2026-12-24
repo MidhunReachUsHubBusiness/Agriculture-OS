@@ -1,12 +1,32 @@
-import type { NavGroup } from "@/types";
+import type { Permission } from "@/lib/auth/types";
 
-/**
- * Primary ERP navigation registry.
- * Phase 0 only exposes active foundational routes to avoid dead links or
- * unimplemented placeholder noise. Business module entries are added as each
- * phase is implemented and verified.
- */
-export const ERP_NAVIGATION: NavGroup[] = [
+export interface ErpNavItem {
+  title: string;
+  href: string;
+  iconName:
+    | "layout-dashboard"
+    | "building-2"
+    | "users"
+    | "shield-check"
+    | "mail"
+    | "file-text"
+    | "user-circle"
+    | "map"
+    | "sprout"
+    | "package"
+    | "wheat"
+    | "landmark";
+  requiredPermission?: Permission;
+  badge?: string;
+  disabled?: boolean;
+}
+
+export interface ErpNavGroup {
+  label: string;
+  items: ErpNavItem[];
+}
+
+export const ERP_NAVIGATION: ErpNavGroup[] = [
   {
     label: "Workspace",
     items: [
@@ -14,20 +34,57 @@ export const ERP_NAVIGATION: NavGroup[] = [
         title: "Overview",
         href: "/dashboard",
         iconName: "layout-dashboard",
-        description: "Platform foundation status and module readiness",
+      },
+      {
+        title: "Switch Organization",
+        href: "/organizations/select",
+        iconName: "building-2",
+      },
+      {
+        title: "My Profile",
+        href: "/profile",
+        iconName: "user-circle",
       },
     ],
   },
   {
-    label: "Upcoming Modules",
+    label: "Organization Admin",
     items: [
       {
-        title: "Auth & Tenants",
-        href: "/dashboard",
-        iconName: "shield-check",
-        badge: "Phase 1",
-        disabled: true,
+        title: "Organization Settings",
+        href: "/settings/organization",
+        iconName: "building-2",
+        requiredPermission: "organization.view",
       },
+      {
+        title: "Users & Memberships",
+        href: "/settings/users",
+        iconName: "users",
+        requiredPermission: "users.view",
+      },
+      {
+        title: "Roles & Permissions",
+        href: "/settings/roles",
+        iconName: "shield-check",
+        requiredPermission: "roles.view",
+      },
+      {
+        title: "Invitations",
+        href: "/settings/invitations",
+        iconName: "mail",
+        requiredPermission: "invitations.view",
+      },
+      {
+        title: "Audit Logs",
+        href: "/settings/audit-logs",
+        iconName: "file-text",
+        requiredPermission: "audit.view",
+      },
+    ],
+  },
+  {
+    label: "Operations Roadmap",
+    items: [
       {
         title: "Farms & Plots",
         href: "/dashboard",
