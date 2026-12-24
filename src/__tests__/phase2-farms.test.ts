@@ -13,6 +13,7 @@ import {
 } from "@/lib/utils/errors";
 import { MembershipModel } from "@/modules/organizations/models/membership.model";
 import { FarmModel } from "@/modules/farms/models/farm.model";
+import { CultivationCycleModel } from "@/modules/cultivation/models/cultivation-cycle.model";
 import { LandDocumentModel } from "@/modules/farms/models/land-document.model";
 import { PlotModel } from "@/modules/farms/models/plot.model";
 import { SoilRecordModel } from "@/modules/farms/models/soil-record.model";
@@ -257,6 +258,7 @@ describe("Phase 2 - Farm & Plot Business Rules, Safeguards & Tenant Isolation", 
     vi.spyOn(SoilRecordModel, "countDocuments").mockResolvedValue(0 as never);
     vi.spyOn(WaterSourceModel, "countDocuments").mockResolvedValue(0 as never);
     vi.spyOn(LandDocumentModel, "countDocuments").mockResolvedValue(0 as never);
+    vi.spyOn(CultivationCycleModel, "countDocuments").mockResolvedValue(0 as never);
 
     await expect(
       deleteFarm(fullFarmContext, String(farmId))

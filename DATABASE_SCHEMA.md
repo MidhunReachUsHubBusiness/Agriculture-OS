@@ -41,3 +41,45 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 ### 5. `landdocuments` (`LandDocumentModel` — `land-document.model.ts`)
 - **Fields**: `organizationId`, `farmId` (ref `Farm`), `plotId` (ref `Plot`, nullable), `title`, `category` (`deed | lease_agreement | survey_map | soil_report | water_permit | farm_photo | plot_photo | other`), `file` (`url`, `key`, `provider`, `mimeType`, `sizeBytes`, `originalFilename`), `issuedAt`, `expiresAt`, `notes`.
 - **Indexes**: `{ organizationId: 1, farmId: 1, category: 1 }`, `{ organizationId: 1, plotId: 1 }`.
+
+
+---
+
+## Phase 3 Collections (`src/modules/crops/models/` & `src/modules/cultivation/models/`)
+
+### 1. `crops` (`CropModel` — `crop.model.ts`)
+- **Fields**: `organizationId`, `name`, `code`, `scientificName`, `category` (`cereal | vegetable | fruit | pulse | oilseed | fiber | spice | forage | plantation | other`), `status` (`active | inactive | archived`), `description`, `configuration` (`defaultDurationDays`, `idealPhMin`, `idealPhMax`, `idealTempMinC`, `idealTempMaxC`, `waterRequirementLevel`, `spacingRowCm`, `spacingPlantCm`, `defaultYieldPerHectare`, `yieldUnit`, `supportsTransplanting`, `recommendedSoilTypes[]`), `defaultLifecycleTemplateId`, `imageUrl`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, category: 1, status: 1 }`
+
+### 2. `cropvarieties` (`CropVarietyModel` — `crop-variety.model.ts`)
+- **Fields**: `organizationId`, `cropId` (ref `Crop`), `name`, `code`, `maturityDays`, `expectedYieldPerHectare`, `yieldUnit` (`kg | tonnes | lbs | bushels | crates`), `seedRatePerHectareKg`, `diseaseResistance`, `qualityTraits`, `status` (`active | discontinued`), `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, cropId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, cropId: 1, status: 1 }`
+
+### 3. `croplifecycletemplates` (`CropLifecycleTemplateModel` — `crop-lifecycle-template.model.ts`)
+- **Fields**: `organizationId`, `cropId` (ref `Crop`), `name`, `description`, `isDefault`, `stages[]` (`order`, `stageKey`, `name`, `description`, `estimatedDurationDays`, `offsetStartDay`, `isRequired`, `checklistItems[]`).
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, cropId: 1, name: 1 }` where `{ deletedAt: null }`
+
+### 4. `cultivationcycles` (`CultivationCycleModel` — `cultivation-cycle.model.ts`)
+- **Fields**: `organizationId`, `farmId`, `plotId`, `cropId`, `varietyId`, `lifecycleTemplateId`, `name`, `code`, `seasonLabel`, `startDate`, `expectedHarvestDate`, `actualHarvestDate`, `cultivatedArea` (`value`, `unit`), `cultivatedAreaHectares`, `expectedYield` (`quantity`, `unit`), `actualYield` (`quantity`, `unit`), `managerMembershipId`, `managerUserId`, `status` (`planned | active | harvest_ready | harvested | completed | cancelled`), `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, farmId: 1, status: 1 }`
+  - `{ organizationId: 1, plotId: 1, status: 1 }`
+  - `{ organizationId: 1, cropId: 1, startDate: -1 }`
+
+### 5. `cultivationstages` (`CultivationStageModel` — `cultivation-stage.model.ts`)
+- **Fields**: `organizationId`, `cultivationCycleId` (ref `CultivationCycle`), `order`, `stageKey`, `name`, `description`, `status` (`pending | in_progress | completed | skipped`), `isRequired`, `plannedStartDate`, `plannedEndDate`, `actualStartDate`, `actualEndDate`, `checklistItems[]` (`label`, `completed`), `notes`.
+- **Indexes**:
+  - `{ organizationId: 1, cultivationCycleId: 1, order: 1 }`
+  - `{ organizationId: 1, cultivationCycleId: 1, status: 1 }`
+
+### 6. `cultivationactivities` (`CultivationActivityModel` — `cultivation-activity.model.ts`)
+- **Fields**: `organizationId`, `cultivationCycleId`, `stageId` (nullable), `farmId`, `plotId`, `cropId`, `activityType` (`planting | fertilizer | pesticide | irrigation | inspection | disease_observation | growth_measurement | other`), `title`, `performedAt`, `performedByUserId`, `performedByName`, `details` (planting, agrochemical dosage, irrigation, growth, disease severity), `notes`.
+- **Indexes**:
+  - `{ organizationId: 1, cultivationCycleId: 1, performedAt: -1 }`
+  - `{ organizationId: 1, activityType: 1, performedAt: -1 }`

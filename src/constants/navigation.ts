@@ -17,6 +17,9 @@ export interface ErpNavItem {
     | "droplets"
     | "bar-chart-3"
     | "sprout"
+    | "tags"
+    | "calendar-range"
+    | "clipboard-list"
     | "package"
     | "wheat"
     | "landmark";
@@ -93,6 +96,41 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     ],
   },
   {
+    label: "Crops & Cultivation",
+    items: [
+      {
+        title: "Crop Catalogue",
+        href: "/crops",
+        iconName: "sprout",
+        requiredPermission: "crops.view",
+      },
+      {
+        title: "Crop Varieties",
+        href: "/crops/varieties",
+        iconName: "tags",
+        requiredPermission: "crops.view",
+      },
+      {
+        title: "Cultivation Dashboard",
+        href: "/cultivation",
+        iconName: "calendar-range",
+        requiredPermission: "cultivation.view",
+      },
+      {
+        title: "Activity History",
+        href: "/cultivation/activities",
+        iconName: "clipboard-list",
+        requiredPermission: "cultivation.view",
+      },
+      {
+        title: "Crop Reports",
+        href: "/crops/reports",
+        iconName: "bar-chart-3",
+        requiredPermission: "crops.view",
+      },
+    ],
+  },
+  {
     label: "Organization Admin",
     items: [
       {
@@ -130,13 +168,6 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
   {
     label: "Operations Roadmap",
     items: [
-      {
-        title: "Crops & Cultivation",
-        href: "/dashboard",
-        iconName: "sprout",
-        badge: "Phase 3",
-        disabled: true,
-      },
       {
         title: "Workforce & Inventory",
         href: "/dashboard",

@@ -10,6 +10,7 @@ import { LandDocumentModel } from "../models/land-document.model";
 import { PlotModel } from "../models/plot.model";
 import { SoilRecordModel } from "../models/soil-record.model";
 import { WaterSourceModel } from "../models/water-source.model";
+import { CultivationCycleModel } from "@/modules/cultivation/models/cultivation-cycle.model";
 import type { FarmPayloadInput } from "../schemas/farm.schema";
 import { toHectares } from "../utils/area";
 import { requireTenantFarm, resolveTenantManager } from "./farm-guards";
@@ -484,7 +485,7 @@ export async function deleteFarm(
 
   const farm = await requireTenantFarm(context.organizationId, farmId);
 
-  const [plotCount, soilCount, waterCount, docCount] = await Promise.all([
+  const [plotCount, soilCount, waterCount, docCount, cycleCount] = await Promise.all([
     PlotModel.countDocuments(
       withTenantFilter(context.organizationId, { farmId: farm._id })
     ),
@@ -497,11 +498,20 @@ export async function deleteFarm(
     LandDocumentModel.countDocuments(
       withTenantFilter(context.organizationId, { farmId: farm._id })
     ),
+    CultivationCycleModel.countDocuments(
+      withTenantFilter(context.organizationId, { farmId: farm._id })
+    ),
   ]);
 
-  if (plotCount > 0 || soilCount > 0 || waterCount > 0 || docCount > 0) {
+  if (
+    plotCount > 0 ||
+    soilCount > 0 ||
+    waterCount > 0 ||
+    docCount > 0 ||
+    cycleCount > 0
+  ) {
     throw new ConflictError(
-      `Cannot delete farm "${farm.name}" while related records exist (${plotCount} plots, ${soilCount} soil tests, ${waterCount} water sources, ${docCount} documents). Remove child records first.`
+      `Cannot delete farm "${farm.name}" while related records exist (${plotCount} plots, ${cycleCount} cultivation cycles, ${soilCount} soil tests, ${waterCount} water sources, ${docCount} documents). Remove child records first.`
     );
   }
 

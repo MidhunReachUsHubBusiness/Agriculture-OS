@@ -14,6 +14,12 @@ import { SoilRecordModel } from "../modules/farms/models/soil-record.model";
 import { WaterSourceModel } from "../modules/farms/models/water-source.model";
 import { LandDocumentModel } from "../modules/farms/models/land-document.model";
 import { toHectares } from "../modules/farms/utils/area";
+import { CropModel } from "../modules/crops/models/crop.model";
+import { CropVarietyModel } from "../modules/crops/models/crop-variety.model";
+import { CropLifecycleTemplateModel } from "../modules/crops/models/crop-lifecycle-template.model";
+import { CultivationCycleModel } from "../modules/cultivation/models/cultivation-cycle.model";
+import { CultivationStageModel } from "../modules/cultivation/models/cultivation-stage.model";
+import { CultivationActivityModel } from "../modules/cultivation/models/cultivation-activity.model";
 
 function loadEnvLocalIfPresent() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -281,6 +287,270 @@ async function seedFarmAssets(params: {
       updatedBy: params.createdBy,
     });
   }
+
+  return { farm, plot };
+}
+
+async function seedCropsAndCultivation(params: {
+  organizationId: mongoose.Types.ObjectId;
+  farmId: mongoose.Types.ObjectId;
+  plotId: mongoose.Types.ObjectId;
+  managerMembershipId: mongoose.Types.ObjectId;
+  managerUserId: mongoose.Types.ObjectId;
+  actorName: string;
+}) {
+  let wheat = await CropModel.findOne({
+    organizationId: params.organizationId,
+    code: "WHEAT-HRW",
+    deletedAt: null,
+  });
+
+  if (!wheat) {
+    wheat = await CropModel.create({
+      organizationId: params.organizationId,
+      name: "Winter Wheat",
+      code: "WHEAT-HRW",
+      scientificName: "Triticum aestivum",
+      category: "cereal",
+      status: "active",
+      description: "High-protein hard red winter wheat suited for loamy irrigated blocks.",
+      configuration: {
+        defaultDurationDays: 145,
+        idealPhMin: 6.0,
+        idealPhMax: 7.2,
+        idealTempMinC: 10,
+        idealTempMaxC: 26,
+        waterRequirementLevel: "moderate",
+        spacingRowCm: 18,
+        spacingPlantCm: 5,
+        defaultYieldPerHectare: 6.5,
+        yieldUnit: "tonnes",
+        supportsTransplanting: false,
+        recommendedSoilTypes: ["loam", "clay_loam"],
+      },
+    });
+  }
+
+  let tomato = await CropModel.findOne({
+    organizationId: params.organizationId,
+    code: "TOM-ROMA",
+    deletedAt: null,
+  });
+
+  if (!tomato) {
+    tomato = await CropModel.create({
+      organizationId: params.organizationId,
+      name: "Processing Tomato",
+      code: "TOM-ROMA",
+      scientificName: "Solanum lycopersicum",
+      category: "vegetable",
+      status: "active",
+      description: "Drip-irrigated processing tomato using nursery transplanting.",
+      configuration: {
+        defaultDurationDays: 105,
+        idealPhMin: 6.0,
+        idealPhMax: 6.8,
+        idealTempMinC: 18,
+        idealTempMaxC: 32,
+        waterRequirementLevel: "high",
+        spacingRowCm: 150,
+        spacingPlantCm: 45,
+        defaultYieldPerHectare: 72,
+        yieldUnit: "tonnes",
+        supportsTransplanting: true,
+        recommendedSoilTypes: ["loam", "sandy_loam"],
+      },
+    });
+  }
+
+  const wheatVariety =
+    (await CropVarietyModel.findOne({
+      organizationId: params.organizationId,
+      cropId: wheat._id,
+      code: "HRW-44",
+      deletedAt: null,
+    })) ??
+    (await CropVarietyModel.create({
+      organizationId: params.organizationId,
+      cropId: wheat._id,
+      name: "Apex Gold HRW-44",
+      code: "HRW-44",
+      maturityDays: 140,
+      expectedYieldPerHectare: 7.2,
+      yieldUnit: "tonnes",
+      seedRatePerHectareKg: 120,
+      diseaseResistance: "Stripe rust & powdery mildew tolerant",
+      qualityTraits: "13.5% protein milling grade",
+      status: "active",
+    }));
+
+  await CropVarietyModel.findOneAndUpdate(
+    { organizationId: params.organizationId, cropId: tomato._id, code: "ROM-82" },
+    {
+      $setOnInsert: {
+        organizationId: params.organizationId,
+        cropId: tomato._id,
+        name: "Roma VFN Hybrid",
+        code: "ROM-82",
+        maturityDays: 95,
+        expectedYieldPerHectare: 78,
+        yieldUnit: "tonnes",
+        seedRatePerHectareKg: 0.4,
+        diseaseResistance: "Verticillium, Fusarium, Nematode resistant",
+        qualityTraits: "High Brix (5.4%) paste variety",
+        status: "active",
+      },
+    },
+    { upsert: true }
+  );
+
+  // Distinct configurable lifecycle templates per crop!
+  const wheatTemplate =
+    (await CropLifecycleTemplateModel.findOne({
+      organizationId: params.organizationId,
+      cropId: wheat._id,
+      name: "Direct-Seeded Winter Cereal",
+      deletedAt: null,
+    })) ??
+    (await CropLifecycleTemplateModel.create({
+      organizationId: params.organizationId,
+      cropId: wheat._id,
+      name: "Direct-Seeded Winter Cereal",
+      description: "5-stage direct-sown cereal workflow without transplanting",
+      isDefault: true,
+      stages: [
+        { order: 1, stageKey: "land_preparation", name: "Land preparation", estimatedDurationDays: 10, offsetStartDay: 0, isRequired: true, checklistItems: ["Deep tillage", "Seedbed leveling"] },
+        { order: 2, stageKey: "sowing", name: "Sowing", estimatedDurationDays: 7, offsetStartDay: 10, isRequired: true, checklistItems: ["Calibrate seed drill", "Basal NPK application"] },
+        { order: 3, stageKey: "growing", name: "Tillering & Vegetative Growth", estimatedDurationDays: 75, offsetStartDay: 17, isRequired: true, checklistItems: ["Top-dress nitrogen", "Weed scouting"] },
+        { order: 4, stageKey: "harvest_readiness", name: "Grain Filling & Harvest Readiness", estimatedDurationDays: 35, offsetStartDay: 92, isRequired: true, checklistItems: ["Check grain moisture <= 14%"] },
+        { order: 5, stageKey: "harvested", name: "Harvested", estimatedDurationDays: 14, offsetStartDay: 127, isRequired: true, checklistItems: ["Combine harvest & weigh"] },
+      ],
+    }));
+
+  await CropModel.updateOne(
+    { _id: wheat._id },
+    { $set: { defaultLifecycleTemplateId: wheatTemplate._id } }
+  );
+
+  const tomatoTemplate =
+    (await CropLifecycleTemplateModel.findOne({
+      organizationId: params.organizationId,
+      cropId: tomato._id,
+      name: "Nursery Transplanted Drip Crop",
+      deletedAt: null,
+    })) ??
+    (await CropLifecycleTemplateModel.create({
+      organizationId: params.organizationId,
+      cropId: tomato._id,
+      name: "Nursery Transplanted Drip Crop",
+      description: "7-stage nursery & drip-fertigation workflow including transplanting",
+      isDefault: true,
+      stages: [
+        { order: 1, stageKey: "seed_preparation", name: "Seed & Nursery Preparation", estimatedDurationDays: 21, offsetStartDay: 0, isRequired: true, checklistItems: ["Plug tray seeding", "Hardening off"] },
+        { order: 2, stageKey: "land_preparation", name: "Raised Bed & Drip Setup", estimatedDurationDays: 7, offsetStartDay: 14, isRequired: true, checklistItems: ["Lay drip tape", "Install mulch film"] },
+        { order: 3, stageKey: "transplanting", name: "Transplanting", estimatedDurationDays: 5, offsetStartDay: 21, isRequired: true, checklistItems: ["Transplant seedlings", "Starter root drench"] },
+        { order: 4, stageKey: "fertilization", name: "Flowering & Fertigation", estimatedDurationDays: 35, offsetStartDay: 26, isRequired: true, checklistItems: ["Calcium nitrate injection", "Foliar boron check"] },
+        { order: 5, stageKey: "pest_monitoring", name: "Fruit Set & Pest Scouting", estimatedDurationDays: 25, offsetStartDay: 61, isRequired: true, checklistItems: ["Whitefly trap count", "Blight inspection"] },
+        { order: 6, stageKey: "harvest_readiness", name: "Ripening & Harvest Readiness", estimatedDurationDays: 10, offsetStartDay: 86, isRequired: true, checklistItems: ["Brix sampling"] },
+        { order: 7, stageKey: "completed", name: "Harvest & Field Cleanup", estimatedDurationDays: 10, offsetStartDay: 96, isRequired: true, checklistItems: ["Pick & grade crates"] },
+      ],
+    }));
+
+  await CropModel.updateOne(
+    { _id: tomato._id },
+    { $set: { defaultLifecycleTemplateId: tomatoTemplate._id } }
+  );
+
+  const existingCycle = await CultivationCycleModel.findOne({
+    organizationId: params.organizationId,
+    code: "CYC-2026-W01",
+    deletedAt: null,
+  });
+
+  if (!existingCycle) {
+    const startDate = new Date("2026-09-15");
+    const cycle = await CultivationCycleModel.create({
+      organizationId: params.organizationId,
+      farmId: params.farmId,
+      plotId: params.plotId,
+      cropId: wheat._id,
+      varietyId: wheatVariety._id,
+      lifecycleTemplateId: wheatTemplate._id,
+      name: "Autumn Winter Wheat Block A",
+      code: "CYC-2026-W01",
+      seasonLabel: "2026/27 Winter",
+      startDate,
+      expectedHarvestDate: new Date("2027-02-10"),
+      cultivatedArea: { value: 25, unit: "hectares" },
+      cultivatedAreaHectares: 25,
+      expectedYield: { quantity: 180, unit: "tonnes" },
+      managerMembershipId: params.managerMembershipId,
+      managerUserId: params.managerUserId,
+      status: "active",
+    });
+
+    const stageDocs = await CultivationStageModel.create(
+      wheatTemplate.stages.map((st, idx) => ({
+        organizationId: params.organizationId,
+        cultivationCycleId: cycle._id,
+        order: st.order,
+        stageKey: st.stageKey,
+        name: st.name,
+        status: (idx < 2
+          ? "completed"
+          : idx === 2
+            ? "in_progress"
+            : "pending") as "completed" | "in_progress" | "pending",
+        isRequired: st.isRequired,
+        plannedStartDate: new Date(startDate.getTime() + st.offsetStartDay * 86400000),
+        plannedEndDate: new Date(
+          startDate.getTime() + (st.offsetStartDay + st.estimatedDurationDays) * 86400000
+        ),
+        actualStartDate: idx <= 2 ? startDate : null,
+        actualEndDate: idx < 2 ? new Date() : null,
+        checklistItems: st.checklistItems.map((label) => ({
+          label,
+          completed: idx < 2,
+        })),
+      }))
+    );
+
+    await CultivationActivityModel.create([
+      {
+        organizationId: params.organizationId,
+        cultivationCycleId: cycle._id,
+        stageId: stageDocs[1]._id,
+        farmId: params.farmId,
+        plotId: params.plotId,
+        cropId: wheat._id,
+        activityType: "planting",
+        title: "Precision seed drilling - Apex Gold HRW-44",
+        performedAt: new Date("2026-09-25"),
+        performedByUserId: params.managerUserId,
+        performedByName: params.actorName,
+        details: { seedQuantityKg: 3000, spacingNotes: "18cm row spacing" },
+      },
+      {
+        organizationId: params.organizationId,
+        cultivationCycleId: cycle._id,
+        stageId: stageDocs[2]._id,
+        farmId: params.farmId,
+        plotId: params.plotId,
+        cropId: wheat._id,
+        activityType: "growth_measurement",
+        title: "Tillering density & chlorophyll check",
+        performedAt: new Date("2026-10-28"),
+        performedByUserId: params.managerUserId,
+        performedByName: params.actorName,
+        details: { averageHeightCm: 22, plantDensityPerSqm: 310, healthScore: 9 },
+      },
+    ]);
+
+    await PlotModel.updateOne(
+      { _id: params.plotId },
+      { $set: { status: "cultivated" } }
+    );
+  }
 }
 
 async function main() {
@@ -390,7 +660,7 @@ async function main() {
     "admin"
   );
 
-  await seedFarmAssets({
+  const org1Assets = await seedFarmAssets({
     organizationId: org1._id,
     managerMembershipId: fmOrg1Membership._id,
     managerUserId: farmManager._id,
@@ -402,7 +672,16 @@ async function main() {
     totalHectares: 150,
   });
 
-  await seedFarmAssets({
+  await seedCropsAndCultivation({
+    organizationId: org1._id,
+    farmId: org1Assets.farm._id,
+    plotId: org1Assets.plot._id,
+    managerMembershipId: fmOrg1Membership._id,
+    managerUserId: farmManager._id,
+    actorName: farmManager.name,
+  });
+
+  const org2Assets = await seedFarmAssets({
     organizationId: org2._id,
     managerMembershipId: ownerOrg2Membership._id,
     managerUserId: owner._id,
@@ -412,6 +691,15 @@ async function main() {
     city: "Des Moines",
     state: "IA",
     totalHectares: 220,
+  });
+
+  await seedCropsAndCultivation({
+    organizationId: org2._id,
+    farmId: org2Assets.farm._id,
+    plotId: org2Assets.plot._id,
+    managerMembershipId: ownerOrg2Membership._id,
+    managerUserId: owner._id,
+    actorName: owner.name,
   });
 
   await UserModel.updateOne(
@@ -427,9 +715,9 @@ async function main() {
     { $set: { activeOrganizationId: org1._id } }
   );
 
-  console.info("Seed completed successfully (Phases 1 & 2):");
+  console.info("Seed completed successfully (Phases 1, 2 & 3):");
   console.info("  Organizations: Green Valley Estates, Sunrise Agro Cooperative");
-  console.info("  Farms, Plots, Soil Records, Water Sources & Land Documents seeded.");
+  console.info("  Farms, Plots, Soil/Water/Docs, Crops, Varieties, Lifecycle Templates & Cultivation Cycles seeded.");
   console.info("  Demo Users (password: AgriSeed!2026):");
   console.info("    - owner@greenvalley.dev");
   console.info("    - manager@greenvalley.dev");

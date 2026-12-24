@@ -13,6 +13,7 @@ import {
 } from "../models/plot.model";
 import { SoilRecordModel } from "../models/soil-record.model";
 import { WaterSourceModel } from "../models/water-source.model";
+import { CultivationCycleModel } from "@/modules/cultivation/models/cultivation-cycle.model";
 import type {
   PlotPayloadInput,
   PlotUtilizationEntryInput,
@@ -489,7 +490,7 @@ export async function deletePlot(
     );
   }
 
-  const [soilCount, waterCount, docCount] = await Promise.all([
+  const [soilCount, waterCount, docCount, cycleCount] = await Promise.all([
     SoilRecordModel.countDocuments(
       withTenantFilter(context.organizationId, { plotId: plot._id })
     ),
@@ -499,11 +500,14 @@ export async function deletePlot(
     LandDocumentModel.countDocuments(
       withTenantFilter(context.organizationId, { plotId: plot._id })
     ),
+    CultivationCycleModel.countDocuments(
+      withTenantFilter(context.organizationId, { plotId: plot._id })
+    ),
   ]);
 
-  if (soilCount > 0 || waterCount > 0 || docCount > 0) {
+  if (soilCount > 0 || waterCount > 0 || docCount > 0 || cycleCount > 0) {
     throw new ConflictError(
-      `Cannot delete plot "${plot.name}" while linked records exist (${soilCount} soil tests, ${waterCount} water sources, ${docCount} documents).`
+      `Cannot delete plot "${plot.name}" while linked records exist (${cycleCount} cultivation cycles, ${soilCount} soil tests, ${waterCount} water sources, ${docCount} documents).`
     );
   }
 

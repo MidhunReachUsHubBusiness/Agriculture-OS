@@ -2,6 +2,23 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [0.4.0] - 2026-12-24 — Phase 3: Crop & Cultivation Management
+
+### Added
+- **Database Models (`src/modules/crops/models/` & `src/modules/cultivation/models/`)**: Implemented tenant-scoped `CropModel`, `CropVarietyModel`, `CropLifecycleTemplateModel`, `CultivationCycleModel`, `CultivationStageModel`, and `CultivationActivityModel`.
+- **Crop Master & Configurable Lifecycle Templates (`src/modules/crops/services/`)**:
+  - Crop catalogue CRUD with agronomic configuration (pH, temperature, water level, row/plant spacing, soil types, transplanting support).
+  - Crop variety tracking (`maturityDays`, yield benchmarks, seed rate, resistance, quality traits).
+  - Per-crop `CropLifecycleTemplate` builder supporting customizable stage order, day offsets, durations, required/optional flags, and checklists rather than one hardcoded workflow.
+- **Cultivation Planning, Timeline & Field Activities (`src/modules/cultivation/services/`)**:
+  - Transactional cultivation cycle creation validating remaining plot capacity (`acres` / `hectares`), crop/variety/template alignment, and syncing plot status/utilization history.
+  - Stage workflow progression guarding required stages against skipping and tracking planned vs. actual transition dates and checklist items.
+  - Structured field activity logging for planting, fertilizer, pesticide, irrigation, inspections, disease observations, and growth measurements.
+  - Updated Farm & Plot deletion safeguards (`deleteFarm`, `deletePlot`) to block removing land linked to cultivation cycles.
+- **API Routes**: Added `/api/crops/*`, `/api/crop-varieties/*`, `/api/lifecycle-templates/*`, and `/api/cultivation/*`.
+- **UI Pages**: Built Crop Catalogue (`/crops`), Crop Details (`/crops/[id]`), Crop Varieties (`/crops/varieties`), Crop Reports (`/crops/reports` with Recharts & CSV export), Cultivation Dashboard (`/cultivation`), Plan Cycle (`/cultivation/new`), Cycle Details (`/cultivation/[id]`), Lifecycle Timeline (`/cultivation/[id]/timeline`), and Activity History (`/cultivation/activities`).
+- **Seed & Tests**: Updated `src/scripts/seed.ts` with crops, varieties, distinct 5-stage/7-stage templates, active cycle, stages, and activities; added `src/__tests__/phase3-crops-cultivation.test.ts`.
+
 ## [0.3.0] - 2026-12-24 — Phase 2: Farm & Land Management
 
 ### Added

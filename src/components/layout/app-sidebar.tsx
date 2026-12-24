@@ -7,8 +7,10 @@ import { useSession } from "next-auth/react";
 import {
   BarChart3,
   Building2,
+  CalendarRange,
   Check,
   ChevronsUpDown,
+  ClipboardList,
   Droplets,
   FileText,
   FlaskConical,
@@ -21,6 +23,7 @@ import {
   Plus,
   ShieldCheck,
   Sprout,
+  Tags,
   UserCircle,
   Users,
   Wheat,
@@ -58,6 +61,9 @@ const NAV_ICON_MAP: Record<ErpNavItem["iconName"], typeof LayoutDashboard> = {
   droplets: Droplets,
   "bar-chart-3": BarChart3,
   sprout: Sprout,
+  tags: Tags,
+  "calendar-range": CalendarRange,
+  "clipboard-list": ClipboardList,
   package: Package,
   wheat: Wheat,
   landmark: Landmark,
@@ -232,7 +238,10 @@ export function AppSidebar({
                 {visibleItems.map((item) => {
                   const Icon = NAV_ICON_MAP[item.iconName];
                   const isExactOnly =
-                    item.href === "/dashboard" || item.href === "/farms";
+                    item.href === "/dashboard" ||
+                    item.href === "/farms" ||
+                    item.href === "/crops" ||
+                    item.href === "/cultivation";
                   const isActive =
                     !item.disabled &&
                     (pathname === item.href ||
@@ -295,7 +304,7 @@ export function AppSidebar({
 
       <div className="border-t border-sidebar-border px-4 py-3 text-xs text-muted-foreground">
         <div className="flex items-center justify-between">
-          <span>Phase 2 — Farms & Land</span>
+          <span>Phase 3 — Crops & Cultivation</span>
           <span className="font-mono text-[11px]">v{APP_CONFIG.version}</span>
         </div>
       </div>

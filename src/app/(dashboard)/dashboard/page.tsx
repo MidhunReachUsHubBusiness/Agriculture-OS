@@ -2,11 +2,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   Building2,
+  Calendar,
   KeyRound,
   Mail,
   MapPin,
   Plus,
   ShieldCheck,
+  Sprout,
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -199,6 +201,24 @@ export default async function DashboardOverviewPage() {
               >
                 <MapPin className="size-4" />
                 Farm & Land Dashboard
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "crops.view") && (
+              <Link
+                href="/crops"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Sprout className="size-4" />
+                Crop Catalogue
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "cultivation.view") && (
+              <Link
+                href="/cultivation"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Calendar className="size-4" />
+                Cultivation Dashboard
               </Link>
             )}
             {hasPermission(sessionUser.permissions, "organization.view") && (

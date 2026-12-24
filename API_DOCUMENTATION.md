@@ -43,3 +43,38 @@ All Next.js App Router API routes return the standardized envelope `{ success, d
 | `POST /api/land-documents` | `farms.create` | Attach uploaded or external document/image metadata to a farm or plot |
 | `DELETE /api/land-documents/[id]` | `farms.delete` | Soft-delete a land document |
 | `POST /api/uploads/land-asset` | `farms.create` | Validate magic bytes (PNG/JPEG/WEBP/PDF <= 10 MB) and upload to S3 or Cloudinary |
+
+
+---
+
+## Phase 3 Endpoints — Crop & Cultivation Management
+
+| Method & Path | Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/crops` | `crops.view` | Paginated crop catalogue with search, category/status filters & variety/template counts |
+| `POST /api/crops` | `crops.create` | Register a crop with agronomic configuration (pH, temperature, water, spacing, soil compatibility) |
+| `GET /api/crops/[id]` | `crops.view` | Fetch crop details and counts |
+| `PATCH /api/crops/[id]` | `crops.update` | Update crop profile and agronomic baseline |
+| `DELETE /api/crops/[id]` | `crops.delete` | Soft-delete crop (blocks with `409` if varieties, templates, or cultivation cycles exist) |
+| `GET /api/crop-varieties` | `crops.view` | Paginated crop varieties filtered by `cropId`, `status`, `search` |
+| `POST /api/crop-varieties` | `crops.create` | Create cultivar variety with maturity days, expected yield & seed rate |
+| `PATCH /api/crop-varieties/[id]` | `crops.update` | Update crop variety attributes |
+| `DELETE /api/crop-varieties/[id]` | `crops.delete` | Soft-delete variety (blocks with `409` if linked cultivation cycles exist) |
+| `GET /api/lifecycle-templates` | `crops.view` | List configurable crop lifecycle stage templates (`cropId` filter optional) |
+| `POST /api/lifecycle-templates` | `crops.create` | Create a crop lifecycle template with ordered stages, offsets, durations & checklists |
+| `PATCH /api/lifecycle-templates/[id]` | `crops.update` | Update template stages or default designation |
+| `DELETE /api/lifecycle-templates/[id]` | `crops.delete` | Soft-delete lifecycle template (blocks if referenced by cultivation cycles) |
+| `GET /api/cultivation` | `cultivation.view` | Paginated cultivation cycles filtered by `farmId`, `plotId`, `cropId`, `status`, `search` |
+| `POST /api/cultivation` | `cultivation.manage` | Create cycle transactionally, validate plot capacity, materialize stages & sync plot status |
+| `GET /api/cultivation/[id]` | `cultivation.view` | Fetch cultivation cycle details & live stage progress |
+| `PATCH /api/cultivation/[id]` | `cultivation.manage` | Update cycle schedule, cultivated area (rechecking plot capacity), yield or manager |
+| `DELETE /api/cultivation/[id]` | `cultivation.manage` | Soft-delete planned/cancelled/completed cycle (blocks if active/harvested or activities exist) |
+| `GET /api/cultivation/stats` | `cultivation.view` | Aggregated cultivation metrics (`areaByCrop`, `areaByCategory`, `cyclesByStatus`, `activitiesByType`) |
+| `GET /api/cultivation/[id]/stages` | `cultivation.view` | List ordered lifecycle stages for a cycle |
+| `POST /api/cultivation/[id]/stages` | `cultivation.manage` | Add a custom lifecycle stage to an active/planned cycle |
+| `PATCH /api/cultivation/[id]/stages/[stageId]` | `cultivation.manage` | Update stage status (`skipped` blocked for `isRequired: true`), dates, checklist or notes |
+| `DELETE /api/cultivation/[id]/stages/[stageId]` | `cultivation.manage` | Soft-delete a stage (blocks if field activities reference it) |
+| `GET /api/cultivation/activities` | `cultivation.view` | Org-wide paginated field activity history (`farmId`, `cropId`, `activityType`, `search`) |
+| `GET /api/cultivation/[id]/activities` | `cultivation.view` | Cycle-scoped chronological cultivation activity log |
+| `POST /api/cultivation/[id]/activities` | `cultivation.manage` | Record planting, fertilizer, pesticide, irrigation, inspection, disease, or growth measurement |
+| `DELETE /api/cultivation/[id]/activities/[activityId]` | `cultivation.manage` | Soft-delete an activity record |
