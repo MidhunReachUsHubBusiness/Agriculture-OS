@@ -31,7 +31,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { hasPermission } from "@/lib/auth/permissions";
-import { getOptionalServerSession } from "@/lib/auth/server-session";
+import {
+  getOptionalServerSession,
+  requireOrganizationContext,
+} from "@/lib/auth/server-session";
+import { getAnalyticsDashboardSummary } from "@/modules/analytics/services/analytics.service";
 import { listUserOrganizations } from "@/modules/organizations/services/organization.service";
 import { MembershipModel } from "@/modules/organizations/models/membership.model";
 import { RoleModel } from "@/modules/organizations/models/role.model";
@@ -89,22 +93,34 @@ export default async function DashboardOverviewPage() {
   await connectToDatabase();
   const orgObjectId = new Types.ObjectId(sessionUser.activeOrganizationId);
 
-  const [memberCount, roleCount, pendingInvitesCount] = await Promise.all([
-    MembershipModel.countDocuments({
-      organizationId: orgObjectId,
-      status: "active",
-      deletedAt: null,
-    }),
-    RoleModel.countDocuments({
-      organizationId: orgObjectId,
-      deletedAt: null,
-    }),
-    InvitationModel.countDocuments({
-      organizationId: orgObjectId,
-      status: "pending",
-      deletedAt: null,
-    }),
-  ]);
+  const [memberCount, roleCount, pendingInvitesCount, tenantContext] =
+    await Promise.all([
+      MembershipModel.countDocuments({
+        organizationId: orgObjectId,
+        status: "active",
+        deletedAt: null,
+      }),
+      RoleModel.countDocuments({
+        organizationId: orgObjectId,
+        deletedAt: null,
+      }),
+      InvitationModel.countDocuments({
+        organizationId: orgObjectId,
+        status: "pending",
+        deletedAt: null,
+      }),
+      requireOrganizationContext(),
+    ]);
+
+  const analytics = await getAnalyticsDashboardSummary(tenantContext, {
+    page: 1,
+    limit: 10,
+  });
+  const { kpis } = analytics;
+  const fmtMoney = (v: number | null) =>
+    v === null
+      ? "Restricted"
+      : `$${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
   return (
     <div className="space-y-6">
@@ -119,6 +135,12 @@ export default async function DashboardOverviewPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link
+              href="/analytics"
+              className={buttonVariants({ size: "sm" })}
+            >
+              Open Analytics &amp; Reports
+            </Link>
+            <Link
               href="/organizations/select"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
@@ -127,7 +149,7 @@ export default async function DashboardOverviewPage() {
             {hasPermission(sessionUser.permissions, "invitations.manage") && (
               <Link
                 href="/settings/invitations"
-                className={buttonVariants({ size: "sm" })}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 Invite Team Member
               </Link>
@@ -135,6 +157,67 @@ export default async function DashboardOverviewPage() {
           </div>
         }
       />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <StatCard
+          title="Farms / Plots"
+          value={
+            kpis.totalFarms !== null && kpis.totalPlots !== null
+              ? `${kpis.totalFarms} / ${kpis.totalPlots}`
+              : "Restricted"
+          }
+          subtitle={
+            kpis.totalLandAreaHectares !== null
+              ? `${kpis.totalLandAreaHectares.toLocaleString()} ha total area`
+              : "farms.view required"
+          }
+          icon={MapPin}
+        />
+        <StatCard
+          title="Active Cycles"
+          value={kpis.activeCultivationCycles ?? "Restricted"}
+          subtitle={
+            kpis.activeCrops !== null
+              ? `${kpis.activeCrops} active crops`
+              : "cultivation.view required"
+          }
+          icon={Sprout}
+        />
+        <StatCard
+          title="Harvest Yield"
+          value={
+            kpis.actualProductionKg !== null
+              ? `${kpis.actualProductionKg.toLocaleString()} kg`
+              : "Restricted"
+          }
+          subtitle={
+            kpis.expectedProductionKg !== null
+              ? `Expected: ${kpis.expectedProductionKg.toLocaleString()} kg`
+              : "harvest.view required"
+          }
+          icon={Wheat}
+        />
+        <StatCard
+          title="Inventory Value"
+          value={fmtMoney(kpis.totalInventoryValue)}
+          subtitle={
+            kpis.totalEmployees !== null
+              ? `${kpis.totalEmployees} active employees`
+              : "On-hand valuation"
+          }
+          icon={Package}
+        />
+        <StatCard
+          title="Net Profitability"
+          value={fmtMoney(kpis.overallProfitability)}
+          subtitle={
+            kpis.totalSales !== null && kpis.totalExpenses !== null
+              ? `Sales ${fmtMoney(kpis.totalSales)} | Exp ${fmtMoney(kpis.totalExpenses)}`
+              : "finance.view required"
+          }
+          icon={Landmark}
+        />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard

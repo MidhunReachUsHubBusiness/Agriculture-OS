@@ -57,6 +57,11 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
         iconName: "layout-dashboard",
       },
       {
+        title: "Analytics & Reports",
+        href: "/analytics",
+        iconName: "bar-chart-3",
+      },
+      {
         title: "Switch Organization",
         href: "/organizations/select",
         iconName: "building-2",

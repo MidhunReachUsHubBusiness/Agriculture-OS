@@ -2,6 +2,14 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [1.2.0] - 2026-12-24 — Phase 11: Agriculture ERP Dashboard & Analytics
+
+### Added
+- **MongoDB Aggregation Analytics Module (`src/modules/analytics/`)**: Implemented `analytics.schema.ts`, `analytics.service.ts` (15 executive KPIs, 12 analytical views, zero-duplication expenses, permission-aware masking, strict cross-tenant `organizationId` guard, and pagination), and `export.ts` (UTF-8 CSV, multi-sheet Excel SpreadsheetML `.xls`, and binary PDF 1.4 generator).
+- **API Routes**: Added `GET /api/analytics`, `GET /api/analytics/report`, and `GET /api/analytics/export?format=csv|excel|pdf`.
+- **UI**: Built `AnalyticsDashboardView` (`/analytics`) with multi-filter bar, 15 KPI cards, Recharts visualizations, 12 tabbed paginated report tables, and CSV/Excel/PDF/Print export buttons. Enhanced main `/dashboard` with live aggregated executive KPIs and direct link to `/analytics`.
+- **Tests**: Added `src/__tests__/phase11-analytics.test.ts` verifying CSV/Excel/PDF generation, cross-tenant rejection, permission masking, KPI/profitability/warehouse math, and pagination.
+
 ## [1.1.0] - 2026-12-24 — Phase 10: Notifications & External Integrations
 
 ### Added

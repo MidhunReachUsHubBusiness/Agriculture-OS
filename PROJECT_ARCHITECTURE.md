@@ -12,7 +12,8 @@ src/
   app/
     (auth)/                       # /login, /register, /forgot-password, /reset-password
     (dashboard)/
-      dashboard/                  # Workspace overview
+      dashboard/                  # Workspace overview with live executive KPIs
+      analytics/                  # Phase 11 Analytics & Reporting UI: /analytics
       organizations/              # /organizations/new, /organizations/select
       settings/                   # /settings/organization, /users, /roles, /invitations, /audit-logs
       profile/                    # /profile
@@ -48,6 +49,7 @@ src/
       notifications/              # Notification center, mark-read, preferences
       integrations/               # Non-secret integration settings & weather proxy
       jobs/                       # Persistent job queue listing, enqueue & CRON_SECRET worker trigger
+      analytics/                  # MongoDB aggregation summary, paginated report & CSV/Excel/PDF exports
       uploads/logo/, uploads/land-asset/, uploads/task-attachment/, uploads/employee-document/
       health/
   modules/
@@ -67,6 +69,7 @@ src/
     finance/                      # FinanceAccountModel, ExpenseCategoryModel, FinancialTransactionModel, costing/P&L/cash-flow engines & UI views
     notifications/                # NotificationModel, NotificationPreferenceModel, BackgroundJobModel, dispatch & atomic worker engines, UI views
     integrations/                 # IntegrationConfigModel, env-only provider adapters (email, whatsapp, sms, weather), integration service & UI view
+    analytics/                    # Zod filter schemas, MongoDB aggregation service, CSV/Excel/PDF export builders, AnalyticsDashboardView
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -129,3 +132,9 @@ src/
 - **Environment-Only Credentials**: API keys and secrets are never persisted in MongoDB or sent to the browser. `upsertIntegrationConfig` strips secret-like keys (`secret`, `token`, `password`, `apiKey`) before storing non-secret metadata.
 - **Graceful Degradation**: Disabled or unconfigured external adapters (Resend, Meta Cloud WhatsApp, Twilio SMS, OpenWeatherMap) return `status: "skipped"` recorded inside `Notification.deliveryRecords[]` without blocking core workflows.
 - **Persistent Queue & Atomic Locking**: Background jobs (`low_stock_alerts`, `expiry_alerts`, `task_deadline_reminders`, `harvest_reminders`, `irrigation_reminders`, `payment_reminders`, `periodic_report`) run via `BackgroundJobModel` atomic `findOneAndUpdate` locking from `POST /api/jobs/run` (`Authorization: Bearer $CRON_SECRET` or `organization.manage`) or `src/scripts/run-jobs.ts`.
+
+## Phase 11 Executive Dashboard, MongoDB Aggregations & Exports
+
+- **Aggregation-Driven & Tenant-Safe**: All KPIs and 12 analytics datasets run via server-side MongoDB aggregation pipelines scoped to `context.organizationId`; passing a mismatched `organizationId` parameter throws `403 ForbiddenError`.
+- **Permission-Aware Masking**: Restricted modules return `null` KPIs and empty arrays rather than exposing unauthorized figures.
+- **Zero-Dependency Exports**: Generates RFC-4180 CSV (UTF-8 BOM), multi-sheet Excel SpreadsheetML (`.xls`), binary PDF 1.4 tabular reports, and browser-printable views directly from live filtered aggregations.

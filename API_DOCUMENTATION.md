@@ -275,3 +275,14 @@ All Phase 5 routes require an authenticated organization session (`requireOrgani
 | `GET /api/jobs` | `organization.manage` | List persistent background job queue history |
 | `POST /api/jobs` | `organization.manage` | Enqueue a persistent background job (`low_stock_alerts`, `expiry_alerts`, etc.) |
 | `POST /api/jobs/run` | `Bearer $CRON_SECRET` OR `organization.manage` | Atomically claim and execute due background jobs with retry/backoff |
+
+
+---
+
+## Phase 11 Endpoints — Executive Analytics & Reporting
+
+| Method & Path | Auth / Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/analytics` | Authenticated org member (permission-masked) | Aggregated 15 executive KPIs, 12 analytics datasets & lightweight filter options (`dateFrom`, `dateTo`, `farmId`, `plotId`, `cropId`, `cultivationCycleId`, `productCategory`) |
+| `GET /api/analytics/report` | Authenticated org member (permission-masked) | Paginated report rows for any `section` (`crop_production`, `farm_performance`, `plot_productivity`, `cultivation_profitability`, `inventory_consumption`, `labour_productivity`, `harvest_comparison`, `monthly_sales`, `monthly_expenses`, `supplier_performance`, `customer_performance`, `warehouse_performance`) |
+| `GET /api/analytics/export` | Authenticated org member (permission-masked) | Download filtered analytics report as `csv`, `excel` (`.xls` multi-sheet workbook), or `pdf` (`%PDF-1.4`) |
