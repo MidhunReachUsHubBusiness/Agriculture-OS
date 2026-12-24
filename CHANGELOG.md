@@ -2,6 +2,19 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [0.5.0] - 2026-12-24 — Phase 4: Field Operations & Task Management
+
+### Added
+- **Permissions & RBAC (`src/lib/auth/`)**: Added granular `tasks.view`, `tasks.create`, `tasks.assign`, `tasks.update`, `tasks.verify`, and `tasks.delete` permissions and updated default role mappings (`Farm Manager`, `Agriculture Supervisor`, `Field Worker`). Extended `AuditLogModel` `resourceType` with `"task"`.
+- **Database Models (`src/modules/tasks/models/`)**: Added tenant-scoped `FieldTaskModel` and `TaskHistoryModel` supporting 8 statuses (`draft`, `pending`, `assigned`, `in_progress`, `completed`, `verified`, `rejected`, `cancelled`), completion records, verification records, attachments, and problem reports.
+- **Business Logic & Cultivation Integration (`src/modules/tasks/services/task.service.ts`)**:
+  - Task CRUD, farm/plot/cycle/stage integrity validation, assignment/reassignment, worker execution guards, and supervisor verification/rejection workflow.
+  - Transactional sync (`withTransaction`) creating or updating `CultivationActivityModel` whenever a cycle-linked task is completed or verified.
+  - Immutable status audit trail recorded to both `TaskHistoryModel` and global `AuditLogModel`, plus team productivity aggregation.
+- **Storage & API Routes**: Added `validateTaskAttachmentFile` + `POST /api/uploads/task-attachment` and full REST endpoints under `/api/tasks/*`.
+- **UI Pages (`src/app/(dashboard)/tasks/`)**: Implemented Task Dashboard (`/tasks`), Task Listing (`/tasks/list`), Create Task (`/tasks/new`), Task Details (`/tasks/[id]`), My Tasks (`/tasks/my`), Team Task Management (`/tasks/team`), Field Activity Records (`/tasks/activities`), Task Calendar (`/tasks/calendar`), and Activity Timeline (`/tasks/timeline`).
+- **Seed & Tests**: Seeded `worker@greenvalley.dev` + realistic Phase 4 tasks/history in `src/scripts/seed.ts` and added `src/__tests__/phase4-tasks.test.ts`.
+
 ## [0.4.0] - 2026-12-24 — Phase 3: Crop & Cultivation Management
 
 ### Added

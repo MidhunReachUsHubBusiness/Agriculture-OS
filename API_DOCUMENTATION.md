@@ -78,3 +78,26 @@ All Next.js App Router API routes return the standardized envelope `{ success, d
 | `GET /api/cultivation/[id]/activities` | `cultivation.view` | Cycle-scoped chronological cultivation activity log |
 | `POST /api/cultivation/[id]/activities` | `cultivation.manage` | Record planting, fertilizer, pesticide, irrigation, inspection, disease, or growth measurement |
 | `DELETE /api/cultivation/[id]/activities/[activityId]` | `cultivation.manage` | Soft-delete an activity record |
+
+
+---
+
+## Phase 4 Endpoints — Field Operations & Task Management
+
+| Method & Path | Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/tasks` | `tasks.view` | Paginated tasks filtered by `scope` (`all \| my \| team \| pending_review`), `status`, `priority`, `category`, `farmId`, `plotId`, `cultivationCycleId`, `assigneeUserId`, `dueFrom`, `dueTo`, `search` |
+| `POST /api/tasks` | `tasks.create` | Create field task linked to farm, plot, cultivation cycle/stage, and optional assignee (`tasks.assign` required if assigning on create) |
+| `GET /api/tasks/[id]` | `tasks.view` | Fetch hydrated task details, completion record, verification decision, problem reports, and attachments |
+| `PATCH /api/tasks/[id]` | `tasks.create \| tasks.assign` | Update task definition, links, schedule, or checklist |
+| `DELETE /api/tasks/[id]` | `tasks.delete` | Soft-delete task (blocks `verified` and `in_progress` tasks) |
+| `POST /api/tasks/[id]/assign` | `tasks.assign` | Assign or reassign task worker/supervisor and append audit trail |
+| `PATCH /api/tasks/[id]/status` | `tasks.update` | Worker/supervisor status update, checklist toggle, completion submission (`completed` automatically syncs linked `CultivationActivity`) |
+| `POST /api/tasks/[id]/verify` | `tasks.verify` | Supervisor approval (`verified`, syncs `CultivationActivity`) or rejection (`rejected` with required reason) |
+| `POST /api/tasks/[id]/attachments` | `tasks.update` | Attach uploaded photo/PDF proof or external link metadata to task |
+| `DELETE /api/tasks/[id]/attachments/[attachmentId]` | `tasks.update` | Remove attachment from task and log audit history |
+| `POST /api/tasks/[id]/problems` | `tasks.update` | Submit severity-rated field problem report and write audit trail |
+| `GET /api/tasks/[id]/history` | `tasks.view` | Per-task chronological status and action audit trail |
+| `GET /api/tasks/history` | `tasks.view` | Organization-wide task activity timeline feed |
+| `GET /api/tasks/stats` | `tasks.view` | Dashboard summary metrics (`byStatus`, `byPriority`, `byCategory`, `teamProductivity`) |
+| `POST /api/uploads/task-attachment` | `tasks.update \| tasks.create` | Validate magic bytes (JPEG/PNG/WEBP/PDF <= 10 MB) and upload task evidence to S3 or Cloudinary |

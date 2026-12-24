@@ -20,6 +20,8 @@ import { CropLifecycleTemplateModel } from "../modules/crops/models/crop-lifecyc
 import { CultivationCycleModel } from "../modules/cultivation/models/cultivation-cycle.model";
 import { CultivationStageModel } from "../modules/cultivation/models/cultivation-stage.model";
 import { CultivationActivityModel } from "../modules/cultivation/models/cultivation-activity.model";
+import { FieldTaskModel } from "../modules/tasks/models/field-task.model";
+import { TaskHistoryModel } from "../modules/tasks/models/task-history.model";
 
 function loadEnvLocalIfPresent() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -553,6 +555,231 @@ async function seedCropsAndCultivation(params: {
   }
 }
 
+async function seedFieldTasks(params: {
+  organizationId: mongoose.Types.ObjectId;
+  farmId: mongoose.Types.ObjectId;
+  plotId: mongoose.Types.ObjectId;
+  managerMembershipId: mongoose.Types.ObjectId;
+  managerUserId: mongoose.Types.ObjectId;
+  managerName: string;
+  workerMembershipId: mongoose.Types.ObjectId;
+  workerUserId: mongoose.Types.ObjectId;
+  workerName: string;
+}) {
+  const existingTask = await FieldTaskModel.findOne({
+    organizationId: params.organizationId,
+    code: "TSK-2026-001",
+    deletedAt: null,
+  });
+  if (existingTask) return;
+
+  const cycle = await CultivationCycleModel.findOne({
+    organizationId: params.organizationId,
+    deletedAt: null,
+  }).lean();
+
+  const stage = cycle
+    ? await CultivationStageModel.findOne({
+        organizationId: params.organizationId,
+        cultivationCycleId: cycle._id,
+        deletedAt: null,
+      })
+        .sort({ order: 1 })
+        .lean()
+    : null;
+
+  const now = new Date();
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  let syncedActivityId: mongoose.Types.ObjectId | null = null;
+  if (cycle) {
+    const syncedAct = await CultivationActivityModel.create({
+      organizationId: params.organizationId,
+      cultivationCycleId: cycle._id,
+      stageId: stage?._id ?? null,
+      farmId: params.farmId,
+      plotId: params.plotId,
+      cropId: cycle.cropId,
+      activityType: "irrigation",
+      title: "Autumn Drip Header Flushing & Test (Task TSK-2026-001 · Verified)",
+      performedAt: new Date(now.getTime() - 4 * dayMs),
+      performedByUserId: params.workerUserId,
+      performedByName: params.workerName,
+      details: {
+        waterVolumeLiters: 18500,
+        durationMinutes: 120,
+        irrigationMethod: "Drip",
+      },
+      notes: "Pressure stabilized at 1.8 bar across all laterals.\nSupervisor Verification: Pressure logs and end-cap photos approved.",
+      createdBy: params.workerUserId,
+      updatedBy: params.managerUserId,
+    });
+    syncedActivityId = syncedAct._id;
+  }
+
+  const verifiedTask = await FieldTaskModel.create({
+    organizationId: params.organizationId,
+    title: "Autumn Drip Header Flushing & Calibration",
+    code: "TSK-2026-001",
+    description: "Flush sub-main headers, verify pressure gauges, and log water meter output.",
+    category: "irrigation",
+    priority: "high",
+    status: "verified",
+    farmId: params.farmId,
+    plotId: params.plotId,
+    cultivationCycleId: cycle?._id ?? null,
+    cultivationStageId: stage?._id ?? null,
+    linkedCultivationActivityId: syncedActivityId,
+    assigneeMembershipId: params.workerMembershipId,
+    assigneeUserId: params.workerUserId,
+    assigneeName: params.workerName,
+    supervisorMembershipId: params.managerMembershipId,
+    supervisorUserId: params.managerUserId,
+    supervisorName: params.managerName,
+    assignedAt: new Date(now.getTime() - 6 * dayMs),
+    dueDate: new Date(now.getTime() - 3 * dayMs),
+    startedAt: new Date(now.getTime() - 4 * dayMs),
+    completedAt: new Date(now.getTime() - 4 * dayMs),
+    verifiedAt: new Date(now.getTime() - 3 * dayMs),
+    estimatedDurationHours: 3,
+    actualDurationHours: 2.5,
+    checklistItems: [
+      { label: "Flush header screen filters", completed: true },
+      { label: "Verify 1.8 bar end-line pressure", completed: true },
+    ],
+    completionRecord: {
+      summary: "All 14 laterals flushed and calibrated to 1.8 bar.",
+      workerNotes: "Replaced one cracked grommet on bay 4.",
+      materialsUsed: "1x EPDM 16mm grommet",
+      weatherNotes: "Clear, 19°C",
+      activityDetails: {
+        waterVolumeLiters: 18500,
+        durationMinutes: 120,
+        irrigationMethod: "Drip",
+      },
+      submittedAt: new Date(now.getTime() - 4 * dayMs),
+      submittedByUserId: params.workerUserId,
+    },
+    verificationRecord: {
+      decision: "approved",
+      supervisorNotes: "Pressure readings confirmed across telemetry log.",
+      reviewedByUserId: params.managerUserId,
+      reviewedByName: params.managerName,
+      reviewedAt: new Date(now.getTime() - 3 * dayMs),
+    },
+    createdBy: params.managerUserId,
+    updatedBy: params.managerUserId,
+  });
+
+  const awaitingReviewTask = await FieldTaskModel.create({
+    organizationId: params.organizationId,
+    title: "Foliar Micronutrient Spray (Zinc & Boron)",
+    code: "TSK-2026-002",
+    description: "Apply chelated foliar micronutrient spray before late-tillering stage.",
+    category: "fertilization",
+    priority: "medium",
+    status: "completed",
+    farmId: params.farmId,
+    plotId: params.plotId,
+    cultivationCycleId: cycle?._id ?? null,
+    cultivationStageId: stage?._id ?? null,
+    assigneeMembershipId: params.workerMembershipId,
+    assigneeUserId: params.workerUserId,
+    assigneeName: params.workerName,
+    supervisorMembershipId: params.managerMembershipId,
+    supervisorUserId: params.managerUserId,
+    supervisorName: params.managerName,
+    assignedAt: new Date(now.getTime() - 2 * dayMs),
+    dueDate: new Date(now.getTime() + 1 * dayMs),
+    startedAt: new Date(now.getTime() - 1 * dayMs),
+    completedAt: now,
+    estimatedDurationHours: 4,
+    actualDurationHours: 3.5,
+    checklistItems: [
+      { label: "Verify calm wind < 10 km/h", completed: true },
+      { label: "Calibrate boom nozzles", completed: true },
+    ],
+    completionRecord: {
+      summary: "Applied Zinc+Boron foliar mix across full 25 ha wheat block.",
+      workerNotes: "Completed early morning prior to thermal uplift.",
+      materialsUsed: "45 kg Zn-B foliar blend",
+      submittedAt: now,
+      submittedByUserId: params.workerUserId,
+    },
+    createdBy: params.managerUserId,
+    updatedBy: params.workerUserId,
+  });
+
+  await FieldTaskModel.create({
+    organizationId: params.organizationId,
+    title: "Weekly Aphid & Rust Canopy Scouting",
+    code: "TSK-2026-003",
+    description: "Inspect 20 random plants per quadrant for stripe rust pustules and aphids.",
+    category: "scouting",
+    priority: "urgent",
+    status: "in_progress",
+    farmId: params.farmId,
+    plotId: params.plotId,
+    cultivationCycleId: cycle?._id ?? null,
+    assigneeMembershipId: params.workerMembershipId,
+    assigneeUserId: params.workerUserId,
+    assigneeName: params.workerName,
+    supervisorMembershipId: params.managerMembershipId,
+    supervisorUserId: params.managerUserId,
+    supervisorName: params.managerName,
+    assignedAt: new Date(now.getTime() - 1 * dayMs),
+    dueDate: new Date(now.getTime() + 2 * dayMs),
+    startedAt: now,
+    estimatedDurationHours: 2,
+    checklistItems: [
+      { label: "North quadrant leaf check", completed: true },
+      { label: "South perimeter yellow sticky trap count", completed: false },
+    ],
+    createdBy: params.managerUserId,
+    updatedBy: params.workerUserId,
+  });
+
+  await FieldTaskModel.create({
+    organizationId: params.organizationId,
+    title: "Perimeter Fencing & Gate Lock Inspection",
+    code: "TSK-2026-004",
+    description: "Inspect livestock exclusion fencing along eastern irrigation canal.",
+    category: "maintenance",
+    priority: "low",
+    status: "pending",
+    farmId: params.farmId,
+    dueDate: new Date(now.getTime() + 5 * dayMs),
+    estimatedDurationHours: 3,
+    createdBy: params.managerUserId,
+    updatedBy: params.managerUserId,
+  });
+
+  await TaskHistoryModel.create([
+    {
+      organizationId: params.organizationId,
+      taskId: verifiedTask._id,
+      eventType: "verified",
+      fromStatus: "completed",
+      toStatus: "verified",
+      actorUserId: params.managerUserId,
+      actorName: params.managerName,
+      comment: "Verified and synced completion with cultivation activity record.",
+      occurredAt: new Date(now.getTime() - 3 * dayMs),
+    },
+    {
+      organizationId: params.organizationId,
+      taskId: awaitingReviewTask._id,
+      eventType: "submitted_for_verification",
+      fromStatus: "in_progress",
+      toStatus: "completed",
+      actorUserId: params.workerUserId,
+      actorName: params.workerName,
+      comment: "Submitted foliar micronutrient application report for verification.",
+      occurredAt: now,
+    },
+  ]);
+}
+
 async function main() {
   loadEnvLocalIfPresent();
 
@@ -584,6 +811,13 @@ async function main() {
     email: "finance@greenvalley.dev",
     password: defaultDevPassword,
     jobTitle: "Lead Agricultural Accountant",
+  });
+
+  const fieldWorker = await ensureUser({
+    name: "Carlos Mendez",
+    email: "worker@greenvalley.dev",
+    password: defaultDevPassword,
+    jobTitle: "Senior Field Technician",
   });
 
   const org1 = await ensureOrg(String(owner._id), "green-valley-estates", {
@@ -654,6 +888,11 @@ async function main() {
     "farm-manager"
   );
   await ensureMembership(org1._id, accountant._id, "accountant");
+  const fwOrg1Membership = await ensureMembership(
+    org1._id,
+    fieldWorker._id,
+    "field-worker"
+  );
   const ownerOrg2Membership = await ensureMembership(
     org2._id,
     owner._id,
@@ -679,6 +918,18 @@ async function main() {
     managerMembershipId: fmOrg1Membership._id,
     managerUserId: farmManager._id,
     actorName: farmManager.name,
+  });
+
+  await seedFieldTasks({
+    organizationId: org1._id,
+    farmId: org1Assets.farm._id,
+    plotId: org1Assets.plot._id,
+    managerMembershipId: fmOrg1Membership._id,
+    managerUserId: farmManager._id,
+    managerName: farmManager.name,
+    workerMembershipId: fwOrg1Membership._id,
+    workerUserId: fieldWorker._id,
+    workerName: fieldWorker.name,
   });
 
   const org2Assets = await seedFarmAssets({
@@ -714,14 +965,19 @@ async function main() {
     { _id: accountant._id },
     { $set: { activeOrganizationId: org1._id } }
   );
+  await UserModel.updateOne(
+    { _id: fieldWorker._id },
+    { $set: { activeOrganizationId: org1._id } }
+  );
 
-  console.info("Seed completed successfully (Phases 1, 2 & 3):");
+  console.info("Seed completed successfully (Phases 1, 2, 3 & 4):");
   console.info("  Organizations: Green Valley Estates, Sunrise Agro Cooperative");
-  console.info("  Farms, Plots, Soil/Water/Docs, Crops, Varieties, Lifecycle Templates & Cultivation Cycles seeded.");
+  console.info("  Farms, Plots, Crops, Cultivation Cycles, and Field Operational Tasks seeded.");
   console.info("  Demo Users (password: AgriSeed!2026):");
   console.info("    - owner@greenvalley.dev");
   console.info("    - manager@greenvalley.dev");
   console.info("    - finance@greenvalley.dev");
+  console.info("    - worker@greenvalley.dev");
 }
 
 main()

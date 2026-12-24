@@ -7,13 +7,16 @@ import { useSession } from "next-auth/react";
 import {
   BarChart3,
   Building2,
+  CalendarDays,
   CalendarRange,
   Check,
+  CheckSquare,
   ChevronsUpDown,
   ClipboardList,
   Droplets,
   FileText,
   FlaskConical,
+  History,
   Landmark,
   Layers,
   LayoutDashboard,
@@ -24,6 +27,7 @@ import {
   ShieldCheck,
   Sprout,
   Tags,
+  UserCheck,
   UserCircle,
   Users,
   Wheat,
@@ -64,6 +68,10 @@ const NAV_ICON_MAP: Record<ErpNavItem["iconName"], typeof LayoutDashboard> = {
   tags: Tags,
   "calendar-range": CalendarRange,
   "clipboard-list": ClipboardList,
+  "check-square": CheckSquare,
+  "user-check": UserCheck,
+  "calendar-days": CalendarDays,
+  history: History,
   package: Package,
   wheat: Wheat,
   landmark: Landmark,
@@ -241,7 +249,8 @@ export function AppSidebar({
                     item.href === "/dashboard" ||
                     item.href === "/farms" ||
                     item.href === "/crops" ||
-                    item.href === "/cultivation";
+                    item.href === "/cultivation" ||
+                    item.href === "/tasks";
                   const isActive =
                     !item.disabled &&
                     (pathname === item.href ||

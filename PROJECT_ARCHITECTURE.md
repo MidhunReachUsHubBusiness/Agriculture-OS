@@ -19,13 +19,15 @@ src/
       farms/                      # Phase 2 UI: /farms, /list, /new, /[id], /plots, /plots/new, /plots/[id], /soil-records, /water-sources, /reports
       crops/                      # Phase 3 Crop Master UI: /crops, /[id], /varieties, /reports
       cultivation/                # Phase 3 Cultivation UI: /cultivation, /new, /[id], /[id]/timeline, /activities
+      tasks/                      # Phase 4 Field Operations UI: /tasks, /list, /new, /[id], /my, /team, /activities, /calendar, /timeline
     api/
       auth/                       # Auth.js + register + forgot/reset password
       organizations/              # Multi-org CRUD & switching
       memberships/, roles/, invitations/, audit-logs/, profile/
       farms/, plots/, soil-records/, water-sources/, land-documents/
       crops/, crop-varieties/, lifecycle-templates/, cultivation/
-      uploads/logo/, uploads/land-asset/
+      tasks/                      # Task CRUD, assignment, status, verify, attachments, problems, history, stats
+      uploads/logo/, uploads/land-asset/, uploads/task-attachment/
       health/
   modules/
     auth/                         # UserModel, AuditLogModel, auth/audit services, crypto helpers, ProfileSettingsView
@@ -33,6 +35,7 @@ src/
     farms/                        # FarmModel, PlotModel, SoilRecordModel, WaterSourceModel, LandDocumentModel, services, schemas, utils, UI views & charts
     crops/                        # CropModel, CropVarietyModel, CropLifecycleTemplateModel, services, guards, schemas, constants, UI views & reports
     cultivation/                  # CultivationCycleModel, CultivationStageModel, CultivationActivityModel, services, schemas, constants, UI views & charts
+    tasks/                        # FieldTaskModel, TaskHistoryModel, services, guards, schemas, constants, worker/supervisor UI views & calendar
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -53,3 +56,9 @@ src/
 - **Configurable Lifecycle Workflows**: Different crops maintain independent `CropLifecycleTemplate` definitions (`offsetStartDay`, `estimatedDurationDays`, `isRequired`, checklist items) or custom cycle overrides materialized transactionally via `withTransaction()` into per-cycle `CultivationStage` records.
 - **Stage Execution Rules**: Required lifecycle stages (`isRequired: true`) cannot be skipped (`409 ConflictError`); optional stages may be skipped; stage transitions record actual start/end timestamps automatically.
 - **Plot Capacity & Deletion Integrity**: `createCultivationCycle` and `updateCultivationCycle` normalize cultivated area to hectares and verify available plot capacity against overlapping active/planned/harvest-ready cycles; plot status syncs cleanly between `available` and `cultivated`; deletion safeguards block removing crops, varieties, templates, cycles, stages, farms, or plots when linked operational records exist.
+
+## Phase 4 Safeguards, Audit Trail & Cultivation Activity Sync
+
+- **Granular Worker vs. Supervisor RBAC**: `tasks.view` and `tasks.update` allow Field Workers to view assigned work, update checklists/status, upload proof photos/PDFs, report field issues, and submit completions for verification (`completed`) ONLY on tasks assigned to them, while denying `create`, `assign`, `verify`, `cancel`, or `delete`. Supervisors/Managers use `tasks.assign` and `tasks.verify` to assign/reassign tasks, monitor team productivity, approve (`verified`), or reject (`rejected` with required reason).
+- **Cultivation Activity Integration (`withTransaction`)**: Completing or verifying a task linked to a `cultivationCycleId` automatically creates or updates a corresponding `CultivationActivityModel` entry matching the task category and worker notes/metrics inside a MongoDB transaction.
+- **Immutable Audit Trail**: Every task creation, assignment, reassignment, status change, proof upload, problem report, verification decision, and cultivation sync appends to `TaskHistoryModel` AND records a tenant `AuditLogModel` entry.

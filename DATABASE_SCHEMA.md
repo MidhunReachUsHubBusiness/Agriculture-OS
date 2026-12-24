@@ -83,3 +83,23 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 - **Indexes**:
   - `{ organizationId: 1, cultivationCycleId: 1, performedAt: -1 }`
   - `{ organizationId: 1, activityType: 1, performedAt: -1 }`
+
+
+---
+
+## Phase 4 Collections (`src/modules/tasks/models/`)
+
+### 1. `fieldtasks` (`FieldTaskModel` — `field-task.model.ts`)
+- **Fields**: `organizationId`, `title`, `code`, `description`, `category` (`land_preparation | planting | fertilization | pesticide | irrigation | scouting | inspection | disease_observation | growth_measurement | maintenance | harvest_prep | other`), `priority` (`low | medium | high | urgent`), `status` (`draft | pending | assigned | in_progress | completed | verified | rejected | cancelled`), `farmId`, `plotId`, `cultivationCycleId`, `cultivationStageId`, `linkedCultivationActivityId`, `assigneeMembershipId`, `assigneeUserId`, `assigneeName`, `supervisorMembershipId`, `supervisorUserId`, `supervisorName`, `assignedAt`, `assignedByUserId`, `dueDate`, `scheduledStartAt`, `startedAt`, `completedAt`, `verifiedAt`, `estimatedDurationHours`, `actualDurationHours`, `checklistItems[]`, `completionRecord` (`summary`, `workerNotes`, `problemsEncountered`, `materialsUsed`, `weatherNotes`, `activityDetails`, `submittedAt`, `submittedByUserId`), `verificationRecord` (`decision`, `supervisorNotes`, `rejectionReason`, `reviewedByUserId`, `reviewedByName`, `reviewedAt`), `problemReports[]`, `attachments[]`, `notes`.
+- **Indexes**:
+  - Unique partial `{ organizationId: 1, code: 1 }` where `{ deletedAt: null }`
+  - `{ organizationId: 1, status: 1, priority: 1, dueDate: 1 }`
+  - `{ organizationId: 1, assigneeUserId: 1, status: 1, dueDate: 1 }`
+  - `{ organizationId: 1, farmId: 1, plotId: 1, dueDate: 1 }`
+  - `{ organizationId: 1, cultivationCycleId: 1, status: 1 }`
+
+### 2. `taskhistories` (`TaskHistoryModel` — `task-history.model.ts`)
+- **Fields**: `organizationId`, `taskId` (ref `FieldTask`), `eventType` (`created | updated | assigned | reassigned | status_changed | submitted_for_verification | verified | rejected | cancelled | attachment_added | attachment_removed | problem_reported | cultivation_activity_synced`), `fromStatus`, `toStatus`, `fromAssigneeUserId`, `toAssigneeUserId`, `actorUserId`, `actorName`, `comment`, `metadata`, `occurredAt`.
+- **Indexes**:
+  - `{ organizationId: 1, taskId: 1, occurredAt: -1 }`
+  - `{ organizationId: 1, eventType: 1, occurredAt: -1 }`

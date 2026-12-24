@@ -128,6 +128,19 @@ export function validateLandAssetFile(
   );
 }
 
+export function validateTaskAttachmentFile(
+  buffer: Buffer,
+  declaredMimeType: string
+): ValidatedUploadFile {
+  return validateBufferUpload(
+    buffer,
+    declaredMimeType,
+    ALLOWED_LAND_ASSET_MIME_TYPES,
+    MAX_LAND_ASSET_BYTES,
+    "10 MB"
+  );
+}
+
 export interface UploadedAssetResult {
   url: string;
   key: string;

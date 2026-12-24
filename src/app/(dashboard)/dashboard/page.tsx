@@ -3,12 +3,14 @@ import { redirect } from "next/navigation";
 import {
   Building2,
   Calendar,
+  CheckSquare,
   KeyRound,
   Mail,
   MapPin,
   Plus,
   ShieldCheck,
   Sprout,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -220,6 +222,24 @@ export default async function DashboardOverviewPage() {
                 <Calendar className="size-4" />
                 Cultivation Dashboard
               </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "tasks.view") && (
+              <>
+                <Link
+                  href="/tasks"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <CheckSquare className="size-4" />
+                  Task Dashboard
+                </Link>
+                <Link
+                  href="/tasks/my"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <UserCheck className="size-4" />
+                  My Tasks
+                </Link>
+              </>
             )}
             {hasPermission(sessionUser.permissions, "organization.view") && (
               <Link

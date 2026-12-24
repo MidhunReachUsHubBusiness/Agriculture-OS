@@ -20,6 +20,10 @@ export interface ErpNavItem {
     | "tags"
     | "calendar-range"
     | "clipboard-list"
+    | "check-square"
+    | "user-check"
+    | "calendar-days"
+    | "history"
     | "package"
     | "wheat"
     | "landmark";
@@ -131,6 +135,53 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     ],
   },
   {
+    label: "Field Operations",
+    items: [
+      {
+        title: "Task Dashboard",
+        href: "/tasks",
+        iconName: "check-square",
+        requiredPermission: "tasks.view",
+      },
+      {
+        title: "My Tasks",
+        href: "/tasks/my",
+        iconName: "user-check",
+        requiredPermission: "tasks.view",
+      },
+      {
+        title: "Task Listing",
+        href: "/tasks/list",
+        iconName: "clipboard-list",
+        requiredPermission: "tasks.view",
+      },
+      {
+        title: "Team Management",
+        href: "/tasks/team",
+        iconName: "users",
+        requiredPermission: "tasks.assign",
+      },
+      {
+        title: "Task Calendar",
+        href: "/tasks/calendar",
+        iconName: "calendar-days",
+        requiredPermission: "tasks.view",
+      },
+      {
+        title: "Field Activity Records",
+        href: "/tasks/activities",
+        iconName: "sprout",
+        requiredPermission: "tasks.view",
+      },
+      {
+        title: "Activity Timeline",
+        href: "/tasks/timeline",
+        iconName: "history",
+        requiredPermission: "tasks.view",
+      },
+    ],
+  },
+  {
     label: "Organization Admin",
     items: [
       {
@@ -172,21 +223,21 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
         title: "Workforce & Inventory",
         href: "/dashboard",
         iconName: "package",
-        badge: "Phase 4",
+        badge: "Next Phase",
         disabled: true,
       },
       {
         title: "Procurement & Harvest",
         href: "/dashboard",
         iconName: "wheat",
-        badge: "Phase 5",
+        badge: "Planned",
         disabled: true,
       },
       {
         title: "Sales & Finance",
         href: "/dashboard",
         iconName: "landmark",
-        badge: "Phases 6–7",
+        badge: "Planned",
         disabled: true,
       },
     ],

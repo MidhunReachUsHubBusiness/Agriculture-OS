@@ -1,0 +1,164 @@
+"use client";
+
+import Link from "next/link";
+import { CheckCircle2, Paperclip, Sprout } from "lucide-react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { CultivationActivityDTO } from "@/modules/cultivation/services/cultivation.service";
+import { formatTaskLabel } from "../constants/task.constants";
+import type { FieldTaskDTO } from "../services/task.service";
+import { TaskStatusBadge } from "./task-badges";
+
+export function FieldActivityRecordsView({
+  completedOrVerifiedTasks,
+  cultivationActivities,
+}: {
+  completedOrVerifiedTasks: FieldTaskDTO[];
+  cultivationActivities: CultivationActivityDTO[];
+}) {
+  return (
+    <Tabs defaultValue="completions" className="space-y-4">
+      <TabsList>
+        <TabsTrigger value="completions">
+          Task Completion Reports ({completedOrVerifiedTasks.length})
+        </TabsTrigger>
+        <TabsTrigger value="cultivation">
+          Cultivation Activity Ledger ({cultivationActivities.length})
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="completions" className="space-y-3">
+        {completedOrVerifiedTasks.length === 0 ? (
+          <EmptyState
+            title="No completed field task reports yet"
+            description="Completed and verified field tasks with completion notes, materials, and proof attachments will appear here."
+            actionLabel="View Task Listing"
+            actionHref="/tasks/list"
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {completedOrVerifiedTasks.map((t) => (
+              <Card key={t.id}>
+                <CardHeader className="pb-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <Link
+                        href={`/tasks/${t.id}`}
+                        className="font-semibold text-foreground hover:text-primary hover:underline"
+                      >
+                        {t.title}
+                      </Link>
+                      <CardDescription className="text-xs">
+                        <span className="font-mono">{t.code}</span> ·{" "}
+                        {formatTaskLabel(t.category)} ·{" "}
+                        {t.assigneeName ?? "Operator"}
+                      </CardDescription>
+                    </div>
+                    <TaskStatusBadge status={t.status} />
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  <p className="font-medium text-foreground">
+                    {t.completionRecord.summary ??
+                      t.completionRecord.workerNotes ??
+                      "Field operation recorded"}
+                  </p>
+                  {t.completionRecord.materialsUsed && (
+                    <p className="text-muted-foreground">
+                      Materials: {t.completionRecord.materialsUsed}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-muted-foreground">
+                    <span>
+                      {t.farmName ?? "Org-wide"}
+                      {t.plotName ? ` / ${t.plotName}` : ""} ·{" "}
+                      {t.completedAt?.slice(0, 10) ?? t.dueDate.slice(0, 10)}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {t.attachments.length > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <Paperclip className="size-3" />
+                          {t.attachments.length}
+                        </span>
+                      )}
+                      {t.linkedCultivationActivityId && (
+                        <Badge variant="outline" className="gap-1">
+                          <Sprout className="size-3 text-primary" />
+                          Synced
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </TabsContent>
+
+      <TabsContent value="cultivation" className="space-y-3">
+        {cultivationActivities.length === 0 ? (
+          <EmptyState
+            title="No cultivation activities logged yet"
+            description="Completed cultivation-linked field tasks and direct cycle activities populate this field ledger."
+          />
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Agronomic Field Ledger
+              </CardTitle>
+              <CardDescription>
+                Combined operational log including activities automatically generated by task completions.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="divide-y">
+              {cultivationActivities.map((act) => (
+                <div
+                  key={act.id}
+                  className="flex flex-wrap items-start justify-between gap-2 py-3 text-sm"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="size-3.5 text-primary shrink-0" />
+                      <span className="font-medium">{act.title}</span>
+                      <Badge variant="outline" className="capitalize text-[11px]">
+                        {formatTaskLabel(act.activityType)}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      <Link
+                        href={`/cultivation/${act.cultivationCycleId}`}
+                        className="text-primary hover:underline"
+                      >
+                        {act.cycleName}
+                      </Link>{" "}
+                      · {act.cropName} · {act.farmName} / {act.plotName} · By{" "}
+                      {act.performedByName}
+                    </p>
+                    {act.notes && (
+                      <p className="text-xs text-muted-foreground line-clamp-2">
+                        {act.notes}
+                      </p>
+                    )}
+                  </div>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {act.performedAt.slice(0, 10)}
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+      </TabsContent>
+    </Tabs>
+  );
+}

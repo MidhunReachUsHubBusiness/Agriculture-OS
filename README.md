@@ -30,7 +30,7 @@ Enterprise multi-tenant Agriculture Resource Planning platform built with a modu
    ```bash
    npm run seed
    ```
-   Seeds 2 demo organizations (`Green Valley Estates`, `Sunrise Agro Cooperative`), demo users (`owner@greenvalley.dev`, `manager@greenvalley.dev`, `finance@greenvalley.dev`, password: `AgriSeed!2026`), sample Farms, Plots, Soil Records, Water Sources, Land Documents, plus sample Crops (Winter Wheat & Processing Tomato), Varieties, distinct configurable Lifecycle Templates, active CultivationCycle, CultivationStages, and CultivationActivities.
+   Seeds 2 demo organizations (`Green Valley Estates`, `Sunrise Agro Cooperative`), demo users (`owner@greenvalley.dev`, `manager@greenvalley.dev`, `finance@greenvalley.dev`, `worker@greenvalley.dev`, password: `AgriSeed!2026`), sample Farms, Plots, Soil Records, Water Sources, Land Documents, Crops, Varieties, Lifecycle Templates, Cultivation Cycles, and Phase 4 Field Tasks & Task History.
 
 4. **Run development server**:
    ```bash
@@ -51,6 +51,7 @@ Enterprise multi-tenant Agriculture Resource Planning platform built with a modu
 - **Phase 1 (Completed)**: Authentication, multi-organization management, workspace switching, invitations, memberships, 9 initial roles + custom granular permissions, logo uploads, and audit logging.
 - **Phase 2 (Completed)**: Farm & Land Management (`Farm`, `Plot`, `SoilRecord`, `WaterSource`, `LandDocument`), capacity & deletion safeguards, plot utilization history, Recharts analytics, CSV reports, and 10 UI pages.
 - **Phase 3 (Completed)**: Crop & Cultivation Management (`Crop`, `CropVariety`, `CropLifecycleTemplate`, `CultivationCycle`, `CultivationStage`, `CultivationActivity`), configurable per-crop lifecycle templates, interactive stage progression timeline, plot area capacity & deletion safeguards, Recharts cultivation reports, CSV export, and 9 UI pages.
+- **Phase 4 (Completed)**: Field Operations & Task Management (`FieldTask`, `TaskHistory`), 8-status execution lifecycle, worker vs. supervisor RBAC, proof photo/PDF uploads (`POST /api/uploads/task-attachment`), problem reporting, verification/rejection workflow, automatic transactional sync to `CultivationActivity`, task audit trail, calendar, team productivity analytics, and 9 UI pages.
 
 ## Documentation Index
 
