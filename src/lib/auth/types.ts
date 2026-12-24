@@ -32,6 +32,8 @@ export const PERMISSIONS = [
   "tasks.delete",
   "employees.view",
   "employees.manage",
+  "machinery.view",
+  "machinery.manage",
   "inventory.view",
   "inventory.manage",
   "harvest.view",

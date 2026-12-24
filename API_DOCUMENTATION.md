@@ -156,3 +156,47 @@ All Phase 5 routes require an authenticated organization session (`requireOrgani
 
 ### Phase 3 Extension (`POST /api/cultivation/[id]/activities`)
 - Accepts optional `inventoryConsumption: { itemId, warehouseId, batchId?, quantity }` to deduct inputs atomically inside the activity transaction (`cultivation_consumption`).
+
+---
+
+## Phase 6 Workforce, Labour & Machinery APIs
+
+### Workforce, Attendance, Leaves & Wages (`/api/workforce`)
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/workforce/stats` | `employees.view` | Workforce headcount, today's attendance, pending leaves, & labour cost breakdown by farm/cycle |
+| `GET /api/workforce/employees` | `employees.view` | List/search employees by department, category, status, & farm |
+| `POST /api/workforce/employees` | `employees.manage` | Register employee with employment details & wage configuration |
+| `GET /api/workforce/employees/[id]` | `employees.view` | Get employee profile, wage configuration, & attached documents |
+| `PATCH /api/workforce/employees/[id]` | `employees.manage` | Update employee profile, status, farm assignment, & wage rates |
+| `DELETE /api/workforce/employees/[id]` | `employees.manage` | Soft-delete employee (blocked if approved/paid wages or active equipment allocations exist) |
+| `POST /api/workforce/employees/[id]/documents` | `employees.manage` | Attach employee ID/contract/license/safety document metadata |
+| `DELETE /api/workforce/employees/[id]/documents` | `employees.manage` | Remove document attachment by `documentId` query param |
+| `POST /api/uploads/employee-document` | `employees.manage` | Validate magic bytes (JPEG/PNG/WEBP/PDF <= 10 MB) and upload employee document |
+| `GET /api/workforce/attendance` | `employees.view` | List daily attendance records with regular/overtime hours |
+| `POST /api/workforce/attendance` | `employees.manage` | Record daily check-in/check-out & calculate regular/overtime hours |
+| `PATCH /api/workforce/attendance/[id]` | `employees.manage` | Check out or apply audited attendance correction (`correctionReason` required) |
+| `GET /api/workforce/leaves` | `employees.view` | List employee leave requests |
+| `POST /api/workforce/leaves` | `employees.manage` | Create leave request with computed day count |
+| `POST /api/workforce/leaves/[id]/review` | `employees.manage` | Approve, reject (reason required), or cancel leave request |
+| `GET /api/workforce/wages` | `employees.view` | List labour & wage calculation records |
+| `POST /api/workforce/wages` | `employees.manage` | Calculate daily/monthly/hourly wages linked to farm, plot, & cultivation cycle |
+| `PATCH /api/workforce/wages/[id]/status` | `employees.manage` | Approve, mark paid, or cancel wage record |
+
+### Machinery, Allocations, Maintenance & Fuel (`/api/machinery`)
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/machinery/stats` | `machinery.view` | Fleet status, total meter hours, fuel spend, & maintenance cost analytics |
+| `GET /api/machinery/equipment` | `machinery.view` | List tractors & agricultural equipment |
+| `POST /api/machinery/equipment` | `machinery.manage` | Register tractor/equipment with meter hours & service schedule |
+| `GET /api/machinery/equipment/[id]` | `machinery.view` | Get equipment details |
+| `PATCH /api/machinery/equipment/[id]` | `machinery.manage` | Update equipment profile & service intervals |
+| `DELETE /api/machinery/equipment/[id]` | `machinery.manage` | Soft-delete equipment (blocked if active allocations or open maintenance exist) |
+| `GET /api/machinery/allocations` | `machinery.view` | List equipment allocations to farms/plots/cycles |
+| `POST /api/machinery/allocations` | `machinery.manage` | Allocate available equipment and set status to `allocated` |
+| `POST /api/machinery/allocations/[id]/complete` | `machinery.manage` | Return equipment, log operating hours, & update `currentMeterHours` |
+| `GET /api/machinery/maintenance` | `machinery.view` | List scheduled maintenance, repairs, and parts used |
+| `POST /api/machinery/maintenance` | `machinery.manage` | Schedule/log maintenance & atomically deduct spare parts from inventory |
+| `POST /api/machinery/maintenance/[id]/complete` | `machinery.manage` | Complete maintenance, restore equipment status, & update service due hours |
+| `GET /api/machinery/fuel` | `machinery.view` | List fuel consumption logs with L/hr efficiency |
+| `POST /api/machinery/fuel` | `machinery.manage` | Record fuel fill, compute efficiency, update meter hours, & optionally deduct fuel stock |

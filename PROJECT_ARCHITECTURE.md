@@ -22,6 +22,8 @@ src/
       tasks/                      # Phase 4 Field Operations UI: /tasks, /list, /new, /[id], /my, /team, /activities, /calendar, /timeline
       inventory/                  # Phase 5 Inventory UI: /inventory, /items, /items/[id], /stock, /movements, /warehouses, /reports/low-stock, /reports/expiry
       purchasing/                 # Phase 5 Procurement UI: /purchasing/suppliers, /orders, /orders/[id], /receipts
+      workforce/                  # Phase 6 Workforce & Labour UI: /workforce, /employees, /employees/[id], /attendance, /labour
+      machinery/                  # Phase 6 Machinery & Fleet UI: /machinery, /equipment, /equipment/[id], /maintenance, /fuel
     api/
       auth/                       # Auth.js + register + forgot/reset password
       organizations/              # Multi-org CRUD & switching
@@ -32,7 +34,9 @@ src/
       inventory/                  # Categories, items, batches, stock movements, inter-warehouse transfers, dashboard stats
       warehouses/                 # Warehouse CRUD and deletion safeguards
       purchasing/                 # Suppliers, purchase orders/requisitions, approve/cancel, GRN, invoices, payments, returns
-      uploads/logo/, uploads/land-asset/, uploads/task-attachment/
+      workforce/                  # Employees, documents, daily attendance, leaves, labour & wage records, stats
+      machinery/                  # Equipment, allocations, maintenance scheduling & completion, fuel consumption, stats
+      uploads/logo/, uploads/land-asset/, uploads/task-attachment/, uploads/employee-document/
       health/
   modules/
     auth/                         # UserModel, AuditLogModel, auth/audit services, crypto helpers, ProfileSettingsView
@@ -44,6 +48,8 @@ src/
     inventory/                    # InventoryCategoryModel, InventoryItemModel, InventoryBatchModel, InventoryTransactionModel, atomic stock-ledger engine, UI views & reports
     warehouses/                   # WarehouseModel, warehouse service & UI view
     purchasing/                   # SupplierModel, PurchaseOrderModel, PurchaseOrderItemModel, GoodsReceiptModel, transactional PO/GRN/invoice/payment/return services & UI views
+    workforce/                    # EmployeeModel, AttendanceModel, LeaveModel, WageRecordModel, attendance/wage engines & UI views
+    machinery/                    # EquipmentModel, EquipmentAllocationModel, MaintenanceRecordModel, FuelRecordModel, fleet/maintenance/fuel engines & UI views
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -78,3 +84,9 @@ src/
 - **FEFO Batch Allocation & Weighted Costing**: Stock deductions without a manual `batchId` allocate across non-quarantined batches sorted by nearest `expiryDate` then `receivedAt` (FEFO/FIFO); stock receipts recalculate weighted `InventoryItem.averageUnitCost`.
 - **Procurement Integrity**: Goods receipts validate remaining `orderedQuantity - receivedQuantity` before creating batches/transactions and updating PO status (`partially_received` -> `received`). Supplier invoices update `Supplier.outstandingBalance`, payments validate against payables, and purchase returns deduct stock atomically via `purchase_return` transactions.
 - **Cultivation Input Consumption**: Logging a cultivation activity with `inventoryConsumption` atomically deducts seed/fertilizer/pesticide stock (`cultivation_consumption`) linked to both `cultivationCycleId` and `cultivationActivityId`, and blocks deletion of stock-linked activities (`409 ConflictError`).
+
+## Phase 6 Workforce, Labour Costing & Machinery Fleet Architecture
+
+- **Workforce RBAC & Tenant Isolation**: `employees.view` / `employees.manage` and `machinery.view` / `machinery.manage` govern all employee, attendance, leave, wage, equipment, maintenance, and fuel routes.
+- **Audited Attendance & Labour Cost Allocation**: Daily check-in/out computes regular vs. overtime hours against employee `standardHoursPerDay`; edits require a `correctionReason` appended to `Attendance.correctionHistory`. `WageRecord` calculates daily, monthly, or hourly gross pay and associates labour expenses directly with `farmId`, `plotId`, and `cultivationCycleId` for Recharts cost analytics.
+- **Machinery & Inventory Spare Parts Sync**: Equipment allocations guard availability and advance `Equipment.currentMeterHours` upon completion; fuel fills calculate `fuelEfficiencyLitersPerHour`; maintenance records & completions atomically deduct spare parts from `InventoryBatch` via `applyInventoryMovementTx` inside `withTransaction()`.

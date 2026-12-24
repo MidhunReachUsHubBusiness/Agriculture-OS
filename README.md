@@ -30,7 +30,7 @@ Enterprise multi-tenant Agriculture Resource Planning platform built with a modu
    ```bash
    npm run seed
    ```
-   Seeds 2 demo organizations (`Green Valley Estates`, `Sunrise Agro Cooperative`), demo users (`owner@greenvalley.dev`, `manager@greenvalley.dev`, `finance@greenvalley.dev`, `worker@greenvalley.dev`, password: `AgriSeed!2026`), sample Farms, Plots, Soil Records, Water Sources, Land Documents, Crops, Varieties, Lifecycle Templates, Cultivation Cycles, Phase 4 Field Tasks & Task History, and Phase 5 Warehouses, Inventory Items/Batches/Transactions, Suppliers, Purchase Orders & Goods Receipts.
+   Seeds 2 demo organizations (`Green Valley Estates`, `Sunrise Agro Cooperative`), demo users (`owner@greenvalley.dev`, `manager@greenvalley.dev`, `finance@greenvalley.dev`, `worker@greenvalley.dev`, password: `AgriSeed!2026`), sample Farms, Plots, Soil Records, Water Sources, Land Documents, Crops, Varieties, Lifecycle Templates, Cultivation Cycles, Phase 4 Field Tasks & Task History, Phase 5 Warehouses, Inventory Items/Batches/Transactions, Suppliers, Purchase Orders & Goods Receipts, and Phase 6 Employees, Attendance, Leaves, Wage Records, Equipment, Allocations, Maintenance & Fuel Logs.
 
 4. **Run development server**:
    ```bash
@@ -53,6 +53,7 @@ Enterprise multi-tenant Agriculture Resource Planning platform built with a modu
 - **Phase 3 (Completed)**: Crop & Cultivation Management (`Crop`, `CropVariety`, `CropLifecycleTemplate`, `CultivationCycle`, `CultivationStage`, `CultivationActivity`), configurable per-crop lifecycle templates, interactive stage progression timeline, plot area capacity & deletion safeguards, Recharts cultivation reports, CSV export, and 9 UI pages.
 - **Phase 4 (Completed)**: Field Operations & Task Management (`FieldTask`, `TaskHistory`), 8-status execution lifecycle, worker vs. supervisor RBAC, proof photo/PDF uploads (`POST /api/uploads/task-attachment`), problem reporting, verification/rejection workflow, automatic transactional sync to `CultivationActivity`, task audit trail, calendar, team productivity analytics, and 9 UI pages.
 - **Phase 5 (Completed)**: Inventory, Purchasing & Supplier Management (`Warehouse`, `InventoryCategory`, `InventoryItem`, `InventoryBatch`, `InventoryTransaction`, `Supplier`, `PurchaseOrder`, `PurchaseOrderItem`, `GoodsReceipt`), atomic stock ledger (`withTransaction`), FEFO batch expiry & low-stock alerts, inter-warehouse transfers, configurable organization negative-stock policy, PO requisitions/approvals/GRNs/invoices/payments/returns, cultivation input consumption deduction, and 12 UI pages.
+- **Phase 6 (Completed)**: Employee, Labour & Machinery Management (`Employee`, `Attendance`, `Leave`, `WageRecord`, `Equipment`, `EquipmentAllocation`, `MaintenanceRecord`, `FuelRecord`), daily attendance check-in/out & audited corrections, leave workflow, daily/monthly/hourly wage calculation allocated to farms, plots, & cultivation cycles, fleet allocations, operating hours, fuel efficiency, spare parts inventory deduction, Recharts analytics, and 10 UI pages.
 
 ## Documentation Index
 

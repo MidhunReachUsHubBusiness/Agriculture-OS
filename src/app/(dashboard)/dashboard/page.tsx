@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Sprout,
+  Tractor,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -259,6 +260,24 @@ export default async function DashboardOverviewPage() {
               >
                 <ShoppingCart className="size-4" />
                 Purchase Orders
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "employees.view") && (
+              <Link
+                href="/workforce"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Users className="size-4" />
+                Workforce & Labour
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "machinery.view") && (
+              <Link
+                href="/machinery"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Tractor className="size-4" />
+                Machinery & Fleet
               </Link>
             )}
             {hasPermission(sessionUser.permissions, "organization.view") && (

@@ -2,6 +2,21 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [0.7.0] - 2026-12-24 — Phase 6: Employee, Labour & Machinery Management
+
+### Added
+- **Permissions, Audit & Storage**: Added `machinery.view` and `machinery.manage` permissions (`src/lib/auth/types.ts`, `permissions.ts`), extended `AuditLogModel` `resourceType` with `"employee" | "attendance" | "leave" | "wage" | "equipment" | "maintenance" | "fuel"`, and added `validateEmployeeDocumentFile` + `POST /api/uploads/employee-document`.
+- **Database Models (8 Tenant-Scoped Models)**:
+  - Workforce (`src/modules/workforce/models/`): `EmployeeModel`, `AttendanceModel`, `LeaveModel`, `WageRecordModel`.
+  - Machinery (`src/modules/machinery/models/`): `EquipmentModel`, `EquipmentAllocationModel`, `MaintenanceRecordModel`, `FuelRecordModel`.
+- **Business Logic & Inventory Integration (`src/modules/workforce/services/` & `src/modules/machinery/services/`)**:
+  - Employee registration, status/farm management, document attachments, and deletion guards.
+  - Daily attendance check-in/out, automatic regular/overtime hours, audited attendance corrections (`correctionHistory`), and leave approval workflow.
+  - Daily, monthly, and hourly wage calculation linking labour expenses directly to `farmId`, `plotId`, and `cultivationCycleId`, with Recharts farm/cycle cost analytics.
+  - Tractor/equipment registry, field allocations with meter-hour tracking, fuel consumption with L/hr efficiency calculation, and maintenance/repair workflows with atomic inventory spare-parts deduction via `applyInventoryMovementTx`.
+- **API Routes & 10 UI Pages**: Added `/api/workforce/*`, `/api/machinery/*`, `/workforce`, `/workforce/employees`, `/workforce/employees/[id]`, `/workforce/attendance`, `/workforce/labour`, `/machinery`, `/machinery/equipment`, `/machinery/equipment/[id]`, `/machinery/maintenance`, and `/machinery/fuel`.
+- **Seed & Tests**: Extended `src/scripts/seed.ts` with Phase 6 employees, attendance, leaves, wages, tractors/sprayers, allocations, maintenance, and fuel logs; added `src/__tests__/phase6-workforce-machinery.test.ts`.
+
 ## [0.6.0] - 2026-12-24 — Phase 5: Inventory, Purchasing & Supplier Management
 
 ### Added

@@ -169,3 +169,41 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 
 ### Phase 3 Extension (`cultivationactivities`)
 - Added optional `inventoryConsumption` subdocument (`itemId`, `itemName`, `warehouseId`, `batchId`, `quantity`, `unit`, `totalCost`, `transactionId`) linking fertilizer/seed/pesticide activities directly to their `InventoryTransaction`.
+
+---
+
+## Phase 6 Collections (`src/modules/workforce/models/`, `src/modules/machinery/models/`)
+
+> **Audit Extension (`auditlogs`)**: Extended `resourceType` enum with `"employee" | "attendance" | "leave" | "wage" | "equipment" | "maintenance" | "fuel"`.
+
+### 1. `employees` (`EmployeeModel` — `src/modules/workforce/models/employee.model.ts`)
+- **Fields**: `organizationId`, `employeeCode`, `fullName`, `email`, `phone`, `category` (`permanent | seasonal | daily_wage | contractor | supervisor | operator`), `department` (`agronomy | field_operations | irrigation | machinery_fleet | warehouse_logistics | administration | finance`), `designation`, `assignedFarmId` (ref `Farm`), `linkedMembershipId`, `employmentType`, `hireDate`, `endDate`, `wageConfig` (`payBasis`: `daily | monthly | hourly`, `baseRate`, `overtimeHourlyRate`, `currency`, `standardHoursPerDay`), `emergencyContact`, `documents[]`, `status` (`active | on_leave | suspended | terminated`), `notes`.
+- **Indexes**: Unique partial `{ organizationId: 1, employeeCode: 1 }` (`deletedAt: null`), `{ organizationId: 1, department: 1, status: 1 }`, `{ organizationId: 1, assignedFarmId: 1, status: 1 }`.
+
+### 2. `attendances` (`AttendanceModel` — `src/modules/workforce/models/attendance.model.ts`)
+- **Fields**: `organizationId`, `employeeId`, `dateKey` (`YYYY-MM-DD`), `attendanceDate`, `farmId`, `plotId`, `cultivationCycleId`, `status` (`present | absent | half_day | late | on_leave`), `checkInAt`, `checkOutAt`, `regularHours`, `overtimeHours`, `totalHours`, `correctionHistory[]`, `notes`.
+- **Indexes**: Unique partial `{ organizationId: 1, employeeId: 1, dateKey: 1 }` (`deletedAt: null`), `{ organizationId: 1, attendanceDate: -1, status: 1 }`.
+
+### 3. `leaves` (`LeaveModel` — `src/modules/workforce/models/leave.model.ts`)
+- **Fields**: `organizationId`, `employeeId`, `leaveType` (`annual | sick | casual | unpaid | emergency | maternity_paternity`), `startDate`, `endDate`, `totalDays`, `isPaid`, `reason`, `status` (`pending | approved | rejected | cancelled`), `reviewedByUserId`, `reviewedByName`, `reviewedAt`, `rejectionReason`, `notes`.
+- **Indexes**: `{ organizationId: 1, employeeId: 1, startDate: -1 }`, `{ organizationId: 1, status: 1, startDate: -1 }`.
+
+### 4. `wagerecords` (`WageRecordModel` — `src/modules/workforce/models/wage-record.model.ts`)
+- **Fields**: `organizationId`, `wageCode`, `employeeId`, `payBasis`, `periodStart`, `periodEnd`, `farmId`, `plotId`, `cultivationCycleId`, `daysWorked`, `regularHours`, `overtimeHours`, `baseRate`, `regularPay`, `overtimePay`, `bonusAmount`, `deductionAmount`, `totalGrossPay`, `currency`, `workCompletedSummary`, `status` (`draft | approved | paid | cancelled`), `approvedByUserId`, `approvedByName`, `approvedAt`, `paidAt`, `paymentMethod`, `paymentReference`, `notes`.
+- **Indexes**: Unique partial `{ organizationId: 1, wageCode: 1 }` (`deletedAt: null`), `{ organizationId: 1, farmId: 1, periodStart: -1 }`, `{ organizationId: 1, cultivationCycleId: 1, periodStart: -1 }`.
+
+### 5. `equipment` (`EquipmentModel` — `src/modules/machinery/models/equipment.model.ts`)
+- **Fields**: `organizationId`, `equipmentCode`, `name`, `category` (`tractor | harvester | planter_seeder | sprayer | tiller_plough | irrigation_pump | trailer | utility_vehicle | other`), `make`, `modelName`, `serialNumber`, `year`, `registrationNumber`, `fuelType` (`diesel | petrol | electric | hybrid | manual`), `assignedFarmId`, `status` (`available | allocated | maintenance | out_of_service | retired`), `currentMeterHours`, `nextServiceDueHours`, `nextServiceDueDate`, `purchaseDate`, `purchaseCost`, `currency`, `notes`.
+- **Indexes**: Unique partial `{ organizationId: 1, equipmentCode: 1 }` (`deletedAt: null`), `{ organizationId: 1, category: 1, status: 1 }`.
+
+### 6. `equipmentallocations` (`EquipmentAllocationModel` — `src/modules/machinery/models/equipment-allocation.model.ts`)
+- **Fields**: `organizationId`, `allocationCode`, `equipmentId`, `farmId`, `plotId`, `cultivationCycleId`, `operatorEmployeeId`, `operatorName`, `taskDescription`, `allocatedFrom`, `allocatedTo`, `returnedAt`, `startMeterHours`, `endMeterHours`, `operatingHoursLogged`, `status` (`scheduled | active | completed | cancelled`), `notes`.
+- **Indexes**: Unique partial `{ organizationId: 1, allocationCode: 1 }` (`deletedAt: null`), `{ organizationId: 1, equipmentId: 1, status: 1 }`.
+
+### 7. `maintenancerecords` (`MaintenanceRecordModel` — `src/modules/machinery/models/maintenance-record.model.ts`)
+- **Fields**: `organizationId`, `recordNumber`, `equipmentId`, `maintenanceType` (`preventive | scheduled_service | repair | breakdown | inspection`), `status` (`scheduled | in_progress | completed | cancelled`), `scheduledDate`, `completedDate`, `meterHoursAtService`, `nextServiceDueHours`, `nextServiceDueDate`, `performedBy`, `vendorName`, `laborCost`, `partsCost`, `totalCost`, `currency`, `partsUsed[]` (`inventoryItemId`, `warehouseId`, `batchId`, `partName`, `quantity`, `unitCost`, `totalCost`, `transactionId`), `issueDescription`, `workPerformed`, `notes`.
+- **Indexes**: Unique partial `{ organizationId: 1, recordNumber: 1 }` (`deletedAt: null`), `{ organizationId: 1, equipmentId: 1, scheduledDate: -1 }`.
+
+### 8. `fuelrecords` (`FuelRecordModel` — `src/modules/machinery/models/fuel-record.model.ts`)
+- **Fields**: `organizationId`, `fuelCode`, `equipmentId`, `farmId`, `cultivationCycleId`, `operatorEmployeeId`, `fueledAt`, `quantityLiters`, `unitCost`, `totalCost`, `currency`, `meterHoursAtFill`, `previousMeterHours`, `hoursSinceLastFill`, `fuelEfficiencyLitersPerHour`, `inventoryItemId`, `warehouseId`, `transactionId`, `supplierOrStation`, `notes`.
+- **Indexes**: Unique partial `{ organizationId: 1, fuelCode: 1 }` (`deletedAt: null`), `{ organizationId: 1, equipmentId: 1, fueledAt: -1 }`.

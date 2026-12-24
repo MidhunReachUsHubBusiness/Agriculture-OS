@@ -31,6 +31,14 @@ import { SupplierModel } from "../modules/purchasing/models/supplier.model";
 import { PurchaseOrderModel } from "../modules/purchasing/models/purchase-order.model";
 import { PurchaseOrderItemModel } from "../modules/purchasing/models/purchase-order-item.model";
 import { GoodsReceiptModel } from "../modules/purchasing/models/goods-receipt.model";
+import { EmployeeModel } from "../modules/workforce/models/employee.model";
+import { AttendanceModel } from "../modules/workforce/models/attendance.model";
+import { LeaveModel } from "../modules/workforce/models/leave.model";
+import { WageRecordModel } from "../modules/workforce/models/wage-record.model";
+import { EquipmentModel } from "../modules/machinery/models/equipment.model";
+import { EquipmentAllocationModel } from "../modules/machinery/models/equipment-allocation.model";
+import { MaintenanceRecordModel } from "../modules/machinery/models/maintenance-record.model";
+import { FuelRecordModel } from "../modules/machinery/models/fuel-record.model";
 
 function loadEnvLocalIfPresent() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -1406,6 +1414,318 @@ async function seedInventoryAndPurchasing(params: {
   });
 }
 
+async function seedWorkforceAndMachinery(params: {
+  organizationId: mongoose.Types.ObjectId;
+  farmId: mongoose.Types.ObjectId;
+  plotId: mongoose.Types.ObjectId;
+  actorUserId: mongoose.Types.ObjectId;
+  actorName: string;
+}) {
+  const existingEmp = await EmployeeModel.countDocuments({
+    organizationId: params.organizationId,
+    deletedAt: null,
+  });
+  if (existingEmp > 0) return;
+
+  const now = new Date();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const todayKey = now.toISOString().slice(0, 10);
+  const cycle = await CultivationCycleModel.findOne({
+    organizationId: params.organizationId,
+    deletedAt: null,
+  }).lean();
+
+  const [empDaily, empOperator, empMonthly] = await Promise.all([
+    EmployeeModel.create({
+      organizationId: params.organizationId,
+      employeeCode: "EMP-101",
+      fullName: "Mateo Silva",
+      phone: "+1-559-555-0211",
+      category: "daily_wage",
+      department: "field_operations",
+      designation: "Field Irrigation & Crop Hand",
+      assignedFarmId: params.farmId,
+      employmentType: "seasonal",
+      hireDate: new Date("2026-03-01"),
+      wageConfig: {
+        payBasis: "daily",
+        baseRate: 135,
+        overtimeHourlyRate: 24,
+        currency: "USD",
+        standardHoursPerDay: 8,
+      },
+      status: "active",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+    EmployeeModel.create({
+      organizationId: params.organizationId,
+      employeeCode: "EMP-102",
+      fullName: "Hannah Mercer",
+      email: "hannah.mercer@greenvalley.dev",
+      phone: "+1-559-555-0214",
+      category: "operator",
+      department: "machinery_fleet",
+      designation: "Lead Tractor & Sprayer Operator",
+      assignedFarmId: params.farmId,
+      employmentType: "full_time",
+      hireDate: new Date("2024-02-15"),
+      wageConfig: {
+        payBasis: "hourly",
+        baseRate: 28,
+        overtimeHourlyRate: 42,
+        currency: "USD",
+        standardHoursPerDay: 8,
+      },
+      status: "active",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+    EmployeeModel.create({
+      organizationId: params.organizationId,
+      employeeCode: "EMP-103",
+      fullName: "Dr. Liam Chen",
+      email: "liam.chen@greenvalley.dev",
+      category: "supervisor",
+      department: "agronomy",
+      designation: "Senior Agronomist",
+      assignedFarmId: params.farmId,
+      employmentType: "full_time",
+      hireDate: new Date("2023-06-10"),
+      wageConfig: {
+        payBasis: "monthly",
+        baseRate: 5400,
+        overtimeHourlyRate: 0,
+        currency: "USD",
+        standardHoursPerDay: 8,
+      },
+      status: "active",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+  ]);
+
+  await AttendanceModel.create([
+    {
+      organizationId: params.organizationId,
+      employeeId: empDaily._id,
+      dateKey: todayKey,
+      attendanceDate: new Date(`${todayKey}T00:00:00.000Z`),
+      farmId: params.farmId,
+      plotId: params.plotId,
+      cultivationCycleId: cycle?._id ?? null,
+      status: "present",
+      checkInAt: new Date(`${todayKey}T07:00:00.000Z`),
+      checkOutAt: new Date(`${todayKey}T16:30:00.000Z`),
+      regularHours: 8,
+      overtimeHours: 1.5,
+      totalHours: 9.5,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      employeeId: empOperator._id,
+      dateKey: todayKey,
+      attendanceDate: new Date(`${todayKey}T00:00:00.000Z`),
+      farmId: params.farmId,
+      status: "present",
+      checkInAt: new Date(`${todayKey}T07:30:00.000Z`),
+      regularHours: 8,
+      overtimeHours: 0,
+      totalHours: 8,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+  ]);
+
+  await LeaveModel.create({
+    organizationId: params.organizationId,
+    employeeId: empMonthly._id,
+    leaveType: "annual",
+    startDate: new Date(now.getTime() + 10 * dayMs),
+    endDate: new Date(now.getTime() + 12 * dayMs),
+    totalDays: 3,
+    isPaid: true,
+    reason: "Regional agronomy conference & family travel",
+    status: "pending",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  await WageRecordModel.create([
+    {
+      organizationId: params.organizationId,
+      wageCode: "WAG-2026-001",
+      employeeId: empDaily._id,
+      payBasis: "daily",
+      periodStart: new Date(now.getTime() - 7 * dayMs),
+      periodEnd: now,
+      farmId: params.farmId,
+      plotId: params.plotId,
+      cultivationCycleId: cycle?._id ?? null,
+      daysWorked: 5,
+      regularHours: 40,
+      overtimeHours: 3,
+      baseRate: 135,
+      regularPay: 675,
+      overtimePay: 72,
+      bonusAmount: 0,
+      deductionAmount: 0,
+      totalGrossPay: 747,
+      currency: "USD",
+      workCompletedSummary: "Drip fertigation manifold setup & weeding",
+      status: "paid",
+      approvedByUserId: params.actorUserId,
+      approvedByName: params.actorName,
+      approvedAt: new Date(now.getTime() - 1 * dayMs),
+      paidAt: now,
+      paymentMethod: "bank_transfer",
+      paymentReference: "PAY-WAG-001",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+    {
+      organizationId: params.organizationId,
+      wageCode: "WAG-2026-002",
+      employeeId: empOperator._id,
+      payBasis: "hourly",
+      periodStart: new Date(now.getTime() - 7 * dayMs),
+      periodEnd: now,
+      farmId: params.farmId,
+      cultivationCycleId: cycle?._id ?? null,
+      daysWorked: 5,
+      regularHours: 36,
+      overtimeHours: 4,
+      baseRate: 28,
+      regularPay: 1008,
+      overtimePay: 168,
+      bonusAmount: 0,
+      deductionAmount: 0,
+      totalGrossPay: 1176,
+      currency: "USD",
+      workCompletedSummary: "Tractor seedbed harrowing & boom spraying",
+      status: "approved",
+      approvedByUserId: params.actorUserId,
+      approvedByName: params.actorName,
+      approvedAt: now,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    },
+  ]);
+
+  const [tractor, sprayer] = await Promise.all([
+    EquipmentModel.create({
+      organizationId: params.organizationId,
+      equipmentCode: "EQ-TRC-01",
+      name: "John Deere 6155M Row-Crop Tractor",
+      category: "tractor",
+      make: "John Deere",
+      modelName: "6155M",
+      year: 2023,
+      registrationNumber: "AG-CA-6155",
+      fuelType: "diesel",
+      assignedFarmId: params.farmId,
+      status: "available",
+      currentMeterHours: 1240,
+      nextServiceDueHours: 1250,
+      nextServiceDueDate: new Date(now.getTime() + 7 * dayMs),
+      purchaseCost: 118000,
+      currency: "USD",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+    EquipmentModel.create({
+      organizationId: params.organizationId,
+      equipmentCode: "EQ-SPR-01",
+      name: "Hardi Navigator 3000 Boom Sprayer",
+      category: "sprayer",
+      make: "Hardi",
+      modelName: "Navigator 3000",
+      year: 2024,
+      fuelType: "manual",
+      assignedFarmId: params.farmId,
+      status: "available",
+      currentMeterHours: 410,
+      nextServiceDueHours: 600,
+      purchaseCost: 34500,
+      currency: "USD",
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+  ]);
+
+  await EquipmentAllocationModel.create({
+    organizationId: params.organizationId,
+    allocationCode: "ALC-2026-001",
+    equipmentId: tractor._id,
+    farmId: params.farmId,
+    plotId: params.plotId,
+    cultivationCycleId: cycle?._id ?? null,
+    operatorEmployeeId: empOperator._id,
+    operatorName: empOperator.fullName,
+    taskDescription: "Primary chisel ploughing & seedbed leveling",
+    allocatedFrom: new Date(now.getTime() - 4 * dayMs),
+    returnedAt: new Date(now.getTime() - 3 * dayMs),
+    startMeterHours: 1228,
+    endMeterHours: 1240,
+    operatingHoursLogged: 12,
+    status: "completed",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  await MaintenanceRecordModel.create({
+    organizationId: params.organizationId,
+    recordNumber: "MNT-2026-001",
+    equipmentId: sprayer._id,
+    maintenanceType: "preventive",
+    status: "completed",
+    scheduledDate: new Date(now.getTime() - 6 * dayMs),
+    completedDate: new Date(now.getTime() - 6 * dayMs),
+    meterHoursAtService: 400,
+    nextServiceDueHours: 600,
+    performedBy: "Valley Fleet Workshop",
+    laborCost: 140,
+    partsCost: 85,
+    totalCost: 225,
+    currency: "USD",
+    partsUsed: [
+      {
+        partName: "TeeJet Brass Nozzle Kit (Set of 12)",
+        quantity: 1,
+        unitCost: 85,
+        totalCost: 85,
+      },
+    ],
+    issueDescription: "Pre-season nozzle calibration & pressure diaphragm check",
+    workPerformed: "Replaced worn brass tips and verified 3.0 bar boom pressure.",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  await FuelRecordModel.create({
+    organizationId: params.organizationId,
+    fuelCode: "FUEL-2026-001",
+    equipmentId: tractor._id,
+    farmId: params.farmId,
+    cultivationCycleId: cycle?._id ?? null,
+    operatorEmployeeId: empOperator._id,
+    fueledAt: new Date(now.getTime() - 3 * dayMs),
+    quantityLiters: 140,
+    unitCost: 1.48,
+    totalCost: 207.2,
+    currency: "USD",
+    meterHoursAtFill: 1240,
+    previousMeterHours: 1228,
+    hoursSinceLastFill: 12,
+    fuelEfficiencyLitersPerHour: 11.67,
+    supplierOrStation: "Estate Skid Tank #1",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+}
+
 async function main() {
   loadEnvLocalIfPresent();
 
@@ -1567,6 +1887,14 @@ async function main() {
     actorName: farmManager.name,
   });
 
+  await seedWorkforceAndMachinery({
+    organizationId: org1._id,
+    farmId: org1Assets.farm._id,
+    plotId: org1Assets.plot._id,
+    actorUserId: farmManager._id,
+    actorName: farmManager.name,
+  });
+
   const org2Assets = await seedFarmAssets({
     organizationId: org2._id,
     managerMembershipId: ownerOrg2Membership._id,
@@ -1605,10 +1933,10 @@ async function main() {
     { $set: { activeOrganizationId: org1._id } }
   );
 
-  console.info("Seed completed successfully (Phases 1, 2, 3, 4 & 5):");
+  console.info("Seed completed successfully (Phases 1, 2, 3, 4, 5 & 6):");
   console.info("  Organizations: Green Valley Estates, Sunrise Agro Cooperative");
   console.info(
-    "  Farms, Plots, Crops, Cultivation Cycles, Field Tasks, Warehouses, Inventory, Suppliers & POs seeded."
+    "  Farms, Plots, Crops, Cultivation Cycles, Field Tasks, Inventory/POs, Employees/Wages, and Equipment/Maintenance seeded."
   );
   console.info("  Demo Users (password: AgriSeed!2026):");
   console.info("    - owner@greenvalley.dev");

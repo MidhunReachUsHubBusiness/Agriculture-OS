@@ -56,8 +56,10 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     group: "Workforce, Inventory & Storage",
     permissions: [
-      { key: "employees.view", label: "View Employees", description: "View workforce records and schedules" },
-      { key: "employees.manage", label: "Manage Employees", description: "Manage staff records and labor allocations" },
+      { key: "employees.view", label: "View Employees", description: "View workforce records, attendance, leaves, and wage logs" },
+      { key: "employees.manage", label: "Manage Employees", description: "Manage staff profiles, attendance corrections, leaves, and wages" },
+      { key: "machinery.view", label: "View Machinery & Fleet", description: "View tractors, equipment, allocations, maintenance, and fuel logs" },
+      { key: "machinery.manage", label: "Manage Machinery & Fleet", description: "Register equipment, assign allocations, and log maintenance or fuel" },
       { key: "inventory.view", label: "View Inventory", description: "View stock items, balances, and reorder alerts" },
       { key: "inventory.manage", label: "Manage Inventory", description: "Create items and record stock adjustments" },
       { key: "harvest.view", label: "View Harvests", description: "View harvest batches and yield records" },
@@ -122,6 +124,8 @@ export const INITIAL_ROLE_DEFINITIONS: readonly RoleSeedDefinition[] = [
       "tasks.delete",
       "employees.view",
       "employees.manage",
+      "machinery.view",
+      "machinery.manage",
       "inventory.view",
       "inventory.manage",
       "purchasing.view",

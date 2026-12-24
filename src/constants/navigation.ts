@@ -30,6 +30,11 @@ export interface ErpNavItem {
     | "boxes"
     | "alert-triangle"
     | "package"
+    | "clock"
+    | "dollar-sign"
+    | "tractor"
+    | "wrench"
+    | "fuel"
     | "wheat"
     | "landmark";
   requiredPermission?: Permission;
@@ -252,6 +257,64 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     ],
   },
   {
+    label: "Workforce & Labour",
+    items: [
+      {
+        title: "Workforce Dashboard",
+        href: "/workforce",
+        iconName: "users",
+        requiredPermission: "employees.view",
+      },
+      {
+        title: "Employees",
+        href: "/workforce/employees",
+        iconName: "user-check",
+        requiredPermission: "employees.view",
+      },
+      {
+        title: "Attendance & Leaves",
+        href: "/workforce/attendance",
+        iconName: "clock",
+        requiredPermission: "employees.view",
+      },
+      {
+        title: "Labour & Wages",
+        href: "/workforce/labour",
+        iconName: "dollar-sign",
+        requiredPermission: "employees.view",
+      },
+    ],
+  },
+  {
+    label: "Machinery & Fleet",
+    items: [
+      {
+        title: "Machinery Dashboard",
+        href: "/machinery",
+        iconName: "tractor",
+        requiredPermission: "machinery.view",
+      },
+      {
+        title: "Equipment & Allocations",
+        href: "/machinery/equipment",
+        iconName: "clipboard-list",
+        requiredPermission: "machinery.view",
+      },
+      {
+        title: "Maintenance & Repairs",
+        href: "/machinery/maintenance",
+        iconName: "wrench",
+        requiredPermission: "machinery.view",
+      },
+      {
+        title: "Fuel Consumption",
+        href: "/machinery/fuel",
+        iconName: "fuel",
+        requiredPermission: "machinery.view",
+      },
+    ],
+  },
+  {
     label: "Organization Admin",
     items: [
       {
@@ -290,14 +353,14 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     label: "Operations Roadmap",
     items: [
       {
-        title: "Workforce & Harvest",
+        title: "Harvest & Sales",
         href: "/dashboard",
         iconName: "wheat",
         badge: "Next Phase",
         disabled: true,
       },
       {
-        title: "Sales & Finance",
+        title: "Finance & Accounting",
         href: "/dashboard",
         iconName: "landmark",
         badge: "Planned",
