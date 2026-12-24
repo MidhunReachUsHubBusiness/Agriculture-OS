@@ -35,7 +35,7 @@ import {
   getOptionalServerSession,
   requireOrganizationContext,
 } from "@/lib/auth/server-session";
-import { getAnalyticsDashboardSummary } from "@/modules/analytics/services/analytics.service";
+import { getExecutiveKpiSnapshot } from "@/modules/analytics/services/analytics.service";
 import { listUserOrganizations } from "@/modules/organizations/services/organization.service";
 import { MembershipModel } from "@/modules/organizations/models/membership.model";
 import { RoleModel } from "@/modules/organizations/models/role.model";
@@ -112,11 +112,7 @@ export default async function DashboardOverviewPage() {
       requireOrganizationContext(),
     ]);
 
-  const analytics = await getAnalyticsDashboardSummary(tenantContext, {
-    page: 1,
-    limit: 10,
-  });
-  const { kpis } = analytics;
+  const kpis = await getExecutiveKpiSnapshot(tenantContext);
   const fmtMoney = (v: number | null) =>
     v === null
       ? "Restricted"

@@ -1568,3 +1568,235 @@ export function paginateRows<T>(rows: T[], page: number, limit: number) {
     meta: { page: safePage, limit, total, totalPages },
   };
 }
+
+/**
+ * Lightweight executive KPI snapshot for the main `/dashboard` page.
+ * Runs only the minimal parallel count/sum aggregations needed for the top KPI cards,
+ * avoiding full chart/report breakdown queries on every dashboard load.
+ */
+export async function getExecutiveKpiSnapshot(
+  context: TenantContext
+): Promise<Pick<
+  AnalyticsKpis,
+  | "totalFarms"
+  | "totalLandAreaHectares"
+  | "totalPlots"
+  | "activeCultivationCycles"
+  | "activeCrops"
+  | "totalEmployees"
+  | "expectedProductionKg"
+  | "actualProductionKg"
+  | "totalInventoryValue"
+  | "totalSales"
+  | "totalExpenses"
+  | "overallProfitability"
+>> {
+  await connectToDatabase();
+  const orgId = new Types.ObjectId(context.organizationId);
+
+  const perms = {
+    farms: hasPermission(context.permissions, "farms.view"),
+    crops: hasPermission(context.permissions, "crops.view"),
+    cultivation: hasPermission(context.permissions, "cultivation.view"),
+    employees: hasPermission(context.permissions, "employees.view"),
+    inventory: hasPermission(context.permissions, "inventory.view"),
+    harvest: hasPermission(context.permissions, "harvest.view"),
+    sales: hasPermission(context.permissions, "sales.view"),
+    finance: hasPermission(context.permissions, "finance.view"),
+  };
+
+  const [
+    farmAgg,
+    plotCount,
+    activeCyclesCount,
+    activeCropsCount,
+    employeesCount,
+    harvestAgg,
+    invValAgg,
+    salesAgg,
+    poAgg,
+    wageAgg,
+    fuelAgg,
+    maintAgg,
+    manualTxAgg,
+  ] = await Promise.all([
+    perms.farms
+      ? FarmModel.aggregate([
+          { $match: { organizationId: orgId, deletedAt: null } },
+          {
+            $group: {
+              _id: null,
+              count: { $sum: 1 },
+              totalAreaHa: { $sum: { $ifNull: ["$totalAreaHectares", 0] } },
+            },
+          },
+        ])
+      : [],
+    perms.farms
+      ? PlotModel.countDocuments({ organizationId: orgId, deletedAt: null })
+      : 0,
+    perms.cultivation
+      ? CultivationCycleModel.countDocuments({
+          organizationId: orgId,
+          deletedAt: null,
+          status: { $in: ["active", "harvest_ready"] },
+        })
+      : 0,
+    perms.crops
+      ? CropModel.countDocuments({
+          organizationId: orgId,
+          deletedAt: null,
+          status: "active",
+        })
+      : 0,
+    perms.employees
+      ? EmployeeModel.countDocuments({
+          organizationId: orgId,
+          deletedAt: null,
+          status: "active",
+        })
+      : 0,
+    perms.harvest
+      ? HarvestRecordModel.aggregate([
+          { $match: { organizationId: orgId, deletedAt: null } },
+          {
+            $group: {
+              _id: null,
+              expectedKg: { $sum: { $ifNull: ["$expectedYieldKg", 0] } },
+              actualKg: { $sum: { $ifNull: ["$actualYieldKg", 0] } },
+            },
+          },
+        ])
+      : [],
+    perms.inventory
+      ? InventoryBatchModel.aggregate([
+          {
+            $match: {
+              organizationId: orgId,
+              deletedAt: null,
+              quantityOnHand: { $gt: 0 },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              totalValue: {
+                $sum: {
+                  $multiply: [
+                    { $ifNull: ["$quantityOnHand", 0] },
+                    { $ifNull: ["$unitCost", 0] },
+                  ],
+                },
+              },
+            },
+          },
+        ])
+      : [],
+    perms.sales || perms.finance
+      ? InvoiceModel.aggregate([
+          {
+            $match: {
+              organizationId: orgId,
+              deletedAt: null,
+              status: { $nin: ["void", "cancelled"] },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              totalSales: { $sum: { $ifNull: ["$totalAmount", 0] } },
+            },
+          },
+        ])
+      : [],
+    perms.finance
+      ? PurchaseOrderModel.aggregate([
+          {
+            $match: {
+              organizationId: orgId,
+              deletedAt: null,
+              status: { $nin: ["draft", "cancelled", "rejected"] },
+            },
+          },
+          { $group: { _id: null, total: { $sum: { $ifNull: ["$totalAmount", 0] } } } },
+        ])
+      : [],
+    perms.finance
+      ? WageRecordModel.aggregate([
+          {
+            $match: {
+              organizationId: orgId,
+              deletedAt: null,
+              status: { $in: ["approved", "paid"] },
+            },
+          },
+          { $group: { _id: null, total: { $sum: { $ifNull: ["$totalGrossPay", 0] } } } },
+        ])
+      : [],
+    perms.finance
+      ? FuelRecordModel.aggregate([
+          { $match: { organizationId: orgId, deletedAt: null } },
+          { $group: { _id: null, total: { $sum: { $ifNull: ["$totalCost", 0] } } } },
+        ])
+      : [],
+    perms.finance
+      ? MaintenanceRecordModel.aggregate([
+          { $match: { organizationId: orgId, deletedAt: null } },
+          {
+            $group: {
+              _id: null,
+              total: {
+                $sum: { $ifNull: ["$actualCost", { $ifNull: ["$estimatedCost", 0] }] },
+              },
+            },
+          },
+        ])
+      : [],
+    perms.finance
+      ? FinancialTransactionModel.aggregate([
+          {
+            $match: {
+              organizationId: orgId,
+              deletedAt: null,
+              direction: "outflow",
+              sourceType: { $in: ["manual", "other"] },
+            },
+          },
+          { $group: { _id: null, total: { $sum: { $ifNull: ["$amount", 0] } } } },
+        ])
+      : [],
+  ]);
+
+  const totalSalesRaw = salesAgg[0]?.totalSales ?? 0;
+  const totalExpensesRaw =
+    (poAgg[0]?.total ?? 0) +
+    (wageAgg[0]?.total ?? 0) +
+    (fuelAgg[0]?.total ?? 0) +
+    (maintAgg[0]?.total ?? 0) +
+    (manualTxAgg[0]?.total ?? 0);
+
+  return {
+    totalFarms: perms.farms ? (farmAgg[0]?.count ?? 0) : null,
+    totalLandAreaHectares: perms.farms
+      ? round2(farmAgg[0]?.totalAreaHa ?? 0)
+      : null,
+    totalPlots: perms.farms ? plotCount : null,
+    activeCultivationCycles: perms.cultivation ? activeCyclesCount : null,
+    activeCrops: perms.crops ? activeCropsCount : null,
+    totalEmployees: perms.employees ? employeesCount : null,
+    expectedProductionKg: perms.harvest
+      ? round2(harvestAgg[0]?.expectedKg ?? 0)
+      : null,
+    actualProductionKg: perms.harvest
+      ? round2(harvestAgg[0]?.actualKg ?? 0)
+      : null,
+    totalInventoryValue: perms.inventory
+      ? round2(invValAgg[0]?.totalValue ?? 0)
+      : null,
+    totalSales: perms.sales || perms.finance ? round2(totalSalesRaw) : null,
+    totalExpenses: perms.finance ? round2(totalExpensesRaw) : null,
+    overallProfitability: perms.finance
+      ? round2(totalSalesRaw - totalExpensesRaw)
+      : null,
+  };
+}

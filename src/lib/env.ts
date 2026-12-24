@@ -32,8 +32,8 @@ const envSchema = z.object({
   AUTH_SECRET: optionalNonEmptyString,
   AUTH_URL: optionalUrlString,
 
-  // Object Storage
-  STORAGE_PROVIDER: z.enum(["s3", "cloudinary"]).default("s3"),
+  // Object Storage (Cloudinary primary)
+  STORAGE_PROVIDER: z.enum(["s3", "cloudinary"]).default("cloudinary"),
   S3_BUCKET: optionalNonEmptyString,
   S3_REGION: optionalNonEmptyString,
   S3_ENDPOINT: optionalUrlString,

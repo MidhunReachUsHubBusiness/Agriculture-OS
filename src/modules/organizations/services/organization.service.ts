@@ -2,6 +2,7 @@ import { Types } from "mongoose";
 import { INITIAL_ROLE_DEFINITIONS } from "@/lib/auth/permissions";
 import { assertPermission, type TenantContext } from "@/lib/auth";
 import { connectToDatabase, withTransaction } from "@/lib/db";
+import { deleteTenantAsset } from "@/lib/storage/upload.service";
 import {
   ConflictError,
   ForbiddenError,
@@ -425,15 +426,32 @@ export async function updateActiveOrganization(
     postalCode: input.address?.postalCode?.trim() || null,
     country: input.address?.country?.trim() || null,
   };
+  const previousLogoKey = org.logo?.key ?? null;
+  const previousLogoProvider = org.logo?.provider ?? null;
+  const nextLogoKey = input.logo?.key?.trim() || null;
+
   org.logo = {
     url: input.logo?.url?.trim() || null,
-    key: input.logo?.key?.trim() || null,
+    key: nextLogoKey,
     provider: input.logo?.url ? input.logo?.provider ?? "external" : null,
   };
   org.preferences = input.preferences;
   org.updatedBy = new Types.ObjectId(context.userId);
 
   await org.save();
+
+  if (previousLogoKey && previousLogoKey !== nextLogoKey) {
+    try {
+      await deleteTenantAsset(
+        context.organizationId,
+        previousLogoKey,
+        previousLogoProvider,
+        "image"
+      );
+    } catch {
+      // Remote storage cleanup is best-effort after DB update succeeds
+    }
+  }
 
   await recordAuditLog({
     organizationId: context.organizationId,

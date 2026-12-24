@@ -36,7 +36,7 @@ const ARCHITECTURE_PILLARS = [
     icon: Lock,
     title: "Security & RBAC Foundation",
     description:
-      "Structured role-permission matrices, Zod input validation, standardized error boundaries, and Auth.js contracts ready for credential authentication in Phase 1.",
+      "Structured role-permission matrices, Zod input validation, standardized error boundaries, and Auth.js credential authentication.",
   },
   {
     icon: Database,
@@ -94,7 +94,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-3xl text-center">
               <Badge variant="secondary" className="mb-4 px-3 py-1 text-xs font-medium">
-                Phase 1 — Multi-Tenant Auth & Organization Management
+                {APP_CONFIG.name} — Multi-Tenant Agriculture ERP Platform
               </Badge>
               <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
                 Enterprise Resource Planning Built for Modern Agricultural Operations

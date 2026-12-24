@@ -1,7 +1,12 @@
 import crypto from "node:crypto";
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { v2 as cloudinary } from "cloudinary";
 import { getEnv, isStorageConfigured } from "@/lib/env";
-import { ConfigurationError, ValidationError } from "@/lib/utils/errors";
+import {
+  ConfigurationError,
+  ForbiddenError,
+  ValidationError,
+} from "@/lib/utils/errors";
 
 const MAX_LOGO_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_LAND_ASSET_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -18,6 +23,50 @@ const ALLOWED_LAND_ASSET_MIME_TYPES = new Set([
   "image/webp",
   "application/pdf",
 ]);
+
+function configureCloudinaryClient() {
+  const env = getEnv();
+  if (
+    !env.CLOUDINARY_CLOUD_NAME ||
+    !env.CLOUDINARY_API_KEY ||
+    !env.CLOUDINARY_API_SECRET
+  ) {
+    throw new ConfigurationError(
+      "Cloudinary credentials (CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET) are not configured."
+    );
+  }
+  cloudinary.config({
+    cloud_name: env.CLOUDINARY_CLOUD_NAME,
+    api_key: env.CLOUDINARY_API_KEY,
+    api_secret: env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+  return {
+    cloudName: env.CLOUDINARY_CLOUD_NAME,
+    apiKey: env.CLOUDINARY_API_KEY,
+    apiSecret: env.CLOUDINARY_API_SECRET,
+  };
+}
+
+function getS3Client() {
+  const env = getEnv();
+  return new S3Client({
+    region: env.S3_REGION ?? "us-east-1",
+    ...(env.S3_ENDPOINT ? { endpoint: env.S3_ENDPOINT, forcePathStyle: true } : {}),
+    credentials: {
+      accessKeyId: env.S3_ACCESS_KEY_ID!,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
+    },
+  });
+}
+
+function sanitizeFolderSegment(subFolder: string): string {
+  const cleaned = subFolder
+    .replace(/\.\./g, "")
+    .replace(/[^a-zA-Z0-9/_-]/g, "")
+    .replace(/^\/+|\/+$/g, "");
+  return cleaned || "general";
+}
 
 function detectMimeFromMagicBytes(buffer: Buffer): string | null {
   if (buffer.length < 5) return null;
@@ -62,7 +111,10 @@ export interface ValidatedUploadFile {
   size: number;
 }
 
-const EXTENSION_MAP: Record<ValidatedUploadFile["mimeType"], ValidatedUploadFile["extension"]> = {
+const EXTENSION_MAP: Record<
+  ValidatedUploadFile["mimeType"],
+  ValidatedUploadFile["extension"]
+> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
@@ -160,6 +212,69 @@ export interface UploadedAssetResult {
   provider: "s3" | "cloudinary";
   mimeType: ValidatedUploadFile["mimeType"];
   sizeBytes: number;
+  resourceType?: "image" | "raw";
+}
+
+/**
+ * Generates server-signed parameters for direct client uploads to Cloudinary.
+ * Never exposes CLOUDINARY_API_SECRET to the browser.
+ */
+export function createSignedCloudinaryUploadParams(
+  organizationId: string,
+  subFolder: string,
+  resourceType: "image" | "raw" = "image"
+): {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  folder: string;
+  signature: string;
+  resourceType: "image" | "raw";
+  allowedFormats: string[];
+} {
+  const { cloudName, apiKey, apiSecret } = configureCloudinaryClient();
+  const safeFolder = sanitizeFolderSegment(subFolder);
+  const folder = `agricore/organizations/${organizationId}/${safeFolder}`;
+  const timestamp = Math.floor(Date.now() / 1000);
+  const allowedFormats =
+    resourceType === "raw" ? ["pdf"] : ["jpg", "jpeg", "png", "webp"];
+
+  const paramsToSign = {
+    allowed_formats: allowedFormats.join(","),
+    folder,
+    timestamp,
+  };
+  const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+
+  return {
+    cloudName,
+    apiKey,
+    timestamp,
+    folder,
+    signature,
+    resourceType,
+    allowedFormats,
+  };
+}
+
+/**
+ * Injects responsive Cloudinary optimization transforms (f_auto, q_auto, width cap)
+ * for image URLs hosted on res.cloudinary.com. Returns non-Cloudinary URLs unchanged.
+ */
+export function getOptimizedCloudinaryUrl(
+  url: string | null | undefined,
+  options?: { width?: number; height?: number; crop?: "limit" | "fill" }
+): string {
+  if (!url) return "";
+  if (!url.includes("res.cloudinary.com") || !url.includes("/image/upload/")) {
+    return url;
+  }
+  const parts = ["f_auto", "q_auto"];
+  if (options?.width) parts.push(`w_${Math.round(options.width)}`);
+  if (options?.height) parts.push(`h_${Math.round(options.height)}`);
+  if (options?.crop) parts.push(`c_${options.crop}`);
+  const transform = parts.join(",");
+  return url.replace("/image/upload/", `/image/upload/${transform}/`);
 }
 
 export async function uploadTenantAsset(
@@ -169,76 +284,68 @@ export async function uploadTenantAsset(
 ): Promise<UploadedAssetResult> {
   if (!isStorageConfigured()) {
     throw new ConfigurationError(
-      "Object storage is not configured. Add S3 or Cloudinary credentials in .env.local or provide an external HTTPS URL."
+      "Object storage is not configured. Add Cloudinary credentials (or S3 credentials) to .env before uploading files."
     );
   }
 
   const env = getEnv();
-  const safeFolder = subFolder.replace(/[^a-zA-Z0-9/_-]/g, "");
-  const objectKey = `organizations/${organizationId}/${safeFolder}/${crypto.randomUUID()}.${file.extension}`;
+  const safeFolder = sanitizeFolderSegment(subFolder);
+  const uniqueName = crypto.randomUUID();
+  const objectKey = `organizations/${organizationId}/${safeFolder}/${uniqueName}.${file.extension}`;
 
   if (env.STORAGE_PROVIDER === "cloudinary") {
-    const cloudName = env.CLOUDINARY_CLOUD_NAME!;
-    const apiKey = env.CLOUDINARY_API_KEY!;
-    const apiSecret = env.CLOUDINARY_API_SECRET!;
-    const timestamp = Math.floor(Date.now() / 1000);
+    configureCloudinaryClient();
     const folder = `agricore/organizations/${organizationId}/${safeFolder}`;
-
-    const signaturePayload = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
-    const signature = crypto
-      .createHash("sha1")
-      .update(signaturePayload)
-      .digest("hex");
-
-    const formData = new FormData();
-    formData.append(
-      "file",
-      new Blob([new Uint8Array(file.buffer)], { type: file.mimeType }),
-      `upload.${file.extension}`
-    );
-    formData.append("api_key", apiKey);
-    formData.append("timestamp", String(timestamp));
-    formData.append("folder", folder);
-    formData.append("signature", signature);
-
-    const resourceType =
+    const resourceType: "image" | "raw" =
       file.mimeType === "application/pdf" ? "raw" : "image";
 
-    const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
-      {
-        method: "POST",
-        body: formData,
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error(`Cloudinary upload failed with HTTP ${response.status}`);
-    }
-
-    const result = (await response.json()) as {
+    const uploadResult = await new Promise<{
       secure_url: string;
       public_id: string;
-    };
+    }>((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder,
+          public_id: uniqueName,
+          resource_type: resourceType,
+          overwrite: false,
+          unique_filename: true,
+          ...(resourceType === "image"
+            ? {
+                allowed_formats: ["jpg", "jpeg", "png", "webp"],
+                transformation: [{ quality: "auto", fetch_format: "auto" }],
+              }
+            : { allowed_formats: ["pdf"] }),
+        },
+        (error, result) => {
+          if (error || !result?.secure_url || !result?.public_id) {
+            reject(
+              error instanceof Error
+                ? error
+                : new Error("Cloudinary upload failed")
+            );
+            return;
+          }
+          resolve({
+            secure_url: result.secure_url,
+            public_id: result.public_id,
+          });
+        }
+      );
+      stream.end(file.buffer);
+    });
 
     return {
-      url: result.secure_url,
-      key: result.public_id,
+      url: uploadResult.secure_url,
+      key: uploadResult.public_id,
       provider: "cloudinary",
       mimeType: file.mimeType,
       sizeBytes: file.size,
+      resourceType,
     };
   }
 
-  const client = new S3Client({
-    region: env.S3_REGION ?? "us-east-1",
-    ...(env.S3_ENDPOINT ? { endpoint: env.S3_ENDPOINT, forcePathStyle: true } : {}),
-    credentials: {
-      accessKeyId: env.S3_ACCESS_KEY_ID!,
-      secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
-    },
-  });
-
+  const client = getS3Client();
   await client.send(
     new PutObjectCommand({
       Bucket: env.S3_BUCKET!,
@@ -258,7 +365,61 @@ export async function uploadTenantAsset(
     provider: "s3",
     mimeType: file.mimeType,
     sizeBytes: file.size,
+    resourceType: file.mimeType === "application/pdf" ? "raw" : "image",
   };
+}
+
+/**
+ * Deletes an uploaded asset strictly enforcing organization-level folder ownership.
+ * Refuses to delete assets whose key/public_id does not belong to `organizationId`.
+ */
+export async function deleteTenantAsset(
+  organizationId: string,
+  assetKey: string | null | undefined,
+  provider: "s3" | "cloudinary" | "external" | null | undefined,
+  resourceType: "image" | "raw" = "image"
+): Promise<{ deleted: boolean }> {
+  if (!assetKey || !provider || provider === "external") {
+    return { deleted: false };
+  }
+
+  const expectedPrefixCloudinary = `agricore/organizations/${organizationId}/`;
+  const expectedPrefixS3 = `organizations/${organizationId}/`;
+
+  if (provider === "cloudinary") {
+    if (!assetKey.startsWith(expectedPrefixCloudinary)) {
+      throw new ForbiddenError(
+        "Cannot delete a Cloudinary asset belonging to another organization"
+      );
+    }
+    if (!isStorageConfigured()) {
+      return { deleted: false };
+    }
+    configureCloudinaryClient();
+    const res = await cloudinary.uploader.destroy(assetKey, {
+      resource_type: resourceType,
+      invalidate: true,
+    });
+    return { deleted: res?.result === "ok" || res?.result === "not found" };
+  }
+
+  if (!assetKey.startsWith(expectedPrefixS3)) {
+    throw new ForbiddenError(
+      "Cannot delete a storage asset belonging to another organization"
+    );
+  }
+  if (!isStorageConfigured()) {
+    return { deleted: false };
+  }
+  const env = getEnv();
+  const client = getS3Client();
+  await client.send(
+    new DeleteObjectCommand({
+      Bucket: env.S3_BUCKET!,
+      Key: assetKey,
+    })
+  );
+  return { deleted: true };
 }
 
 export async function uploadOrganizationLogo(

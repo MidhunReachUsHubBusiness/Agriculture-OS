@@ -6,6 +6,7 @@ import {
   type TenantContext,
 } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/db";
+import { deleteTenantAsset } from "@/lib/storage/upload.service";
 import { NotFoundError } from "@/lib/utils/errors";
 import { buildPaginationMeta, normalizePagination } from "@/lib/utils/pagination";
 import { recordAuditLog } from "@/modules/auth/services/audit.service";
@@ -209,6 +210,21 @@ export async function deleteLandDocument(
   existing.deletedAt = new Date();
   existing.updatedBy = new Types.ObjectId(context.userId);
   await existing.save();
+
+  if (existing.file?.key && existing.file?.provider) {
+    try {
+      const resourceType =
+        existing.file.mimeType === "application/pdf" ? "raw" : "image";
+      await deleteTenantAsset(
+        context.organizationId,
+        existing.file.key,
+        existing.file.provider,
+        resourceType
+      );
+    } catch {
+      // Remote storage cleanup is best-effort after soft-delete succeeds
+    }
+  }
 
   await recordAuditLog({
     organizationId: context.organizationId,
