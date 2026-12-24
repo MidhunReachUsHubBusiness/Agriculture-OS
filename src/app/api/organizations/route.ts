@@ -10,7 +10,10 @@ import {
 export async function GET() {
   try {
     const user = await requireAuthenticatedUser();
-    const organizations = await listUserOrganizations(user.id);
+    const organizations = await listUserOrganizations(
+      user.id,
+      user.activeOrganizationId
+    );
     return apiOk(organizations);
   } catch (error) {
     return handleApiError(error);

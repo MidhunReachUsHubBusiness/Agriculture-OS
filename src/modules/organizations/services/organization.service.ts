@@ -291,16 +291,20 @@ export async function createOrganization(
 }
 
 async function listUserOrganizationsImpl(
-  userId: string
+  userId: string,
+  activeOrganizationId?: string | null
 ): Promise<UserOrganizationSummary[]> {
   await connectToDatabase();
 
-  const user = await UserModel.findOne({
-    _id: new Types.ObjectId(userId),
-    deletedAt: null,
-  }).lean();
+  const user =
+    activeOrganizationId === undefined
+      ? await UserModel.findOne({
+          _id: new Types.ObjectId(userId),
+          deletedAt: null,
+        }).lean()
+      : null;
 
-  if (!user) {
+  if (activeOrganizationId === undefined && !user) {
     return [];
   }
 
@@ -332,9 +336,12 @@ async function listUserOrganizationsImpl(
 
   const orgMap = new Map(organizations.map((o) => [String(o._id), o]));
   const roleMap = new Map(roles.map((r) => [String(r._id), r]));
-  const activeOrgId = user.activeOrganizationId
-    ? String(user.activeOrganizationId)
-    : null;
+  const activeOrgId =
+    activeOrganizationId === undefined
+      ? user?.activeOrganizationId
+        ? String(user.activeOrganizationId)
+        : null
+      : activeOrganizationId;
 
   const summaries: UserOrganizationSummary[] = [];
 

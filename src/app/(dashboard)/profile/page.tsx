@@ -13,7 +13,7 @@ export default async function UserProfilePage() {
 
   const [profile, memberships] = await Promise.all([
     getUserProfile(sessionUser.id),
-    listUserOrganizations(sessionUser.id),
+    listUserOrganizations(sessionUser.id, sessionUser.activeOrganizationId),
   ]);
 
   return (

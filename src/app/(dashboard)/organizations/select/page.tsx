@@ -12,7 +12,10 @@ export default async function SelectOrganizationPage() {
     redirect("/login");
   }
 
-  const organizations = await listUserOrganizations(sessionUser.id);
+  const organizations = await listUserOrganizations(
+    sessionUser.id,
+    sessionUser.activeOrganizationId
+  );
 
   return (
     <div className="space-y-6">

@@ -45,7 +45,10 @@ export default async function DashboardOverviewPage() {
     redirect("/login");
   }
 
-  const organizations = await listUserOrganizations(sessionUser.id);
+  const organizations = await listUserOrganizations(
+    sessionUser.id,
+    sessionUser.activeOrganizationId
+  );
 
   if (!sessionUser.activeOrganizationId) {
     return (

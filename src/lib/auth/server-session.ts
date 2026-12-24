@@ -180,24 +180,8 @@ async function getOptionalServerSessionImpl(): Promise<AuthSessionUser | null> {
   }
 
   try {
-    const user = await requireAuthenticatedUser();
-    if (!user.activeOrganizationId) {
-      return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        avatarUrl: user.avatarUrl,
-        activeOrganizationId: null,
-        activeOrganizationName: null,
-        activeRoleId: null,
-        activeRoleName: null,
-        permissions: [],
-      };
-    }
-
     const { sessionUser } = await resolveServerTenantContext({
-      userId: user.id,
-      requestedOrganizationId: user.activeOrganizationId,
+      userId: session.user.id,
     });
     return sessionUser;
   } catch {

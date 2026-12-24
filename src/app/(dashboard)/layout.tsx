@@ -15,7 +15,10 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const organizations = await listUserOrganizations(sessionUser.id);
+  const organizations = await listUserOrganizations(
+    sessionUser.id,
+    sessionUser.activeOrganizationId
+  );
 
   return (
     <DashboardShell sessionUser={sessionUser} organizations={organizations}>
