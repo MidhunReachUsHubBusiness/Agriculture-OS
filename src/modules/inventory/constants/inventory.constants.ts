@@ -74,6 +74,8 @@ export const INVENTORY_TRANSACTION_TYPES = [
   "cultivation_consumption",
   "goods_receipt",
   "purchase_return",
+  "harvest_intake",
+  "wastage",
 ] as const;
 
 export type InventoryTransactionType =
@@ -86,6 +88,9 @@ export const INVENTORY_REFERENCE_TYPES = [
   "cultivation_activity",
   "transfer",
   "stock_adjustment",
+  "harvest_batch",
+  "wastage_record",
+  "quality_inspection",
 ] as const;
 
 export type InventoryReferenceType =

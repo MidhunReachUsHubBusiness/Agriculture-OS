@@ -200,3 +200,27 @@ All Phase 5 routes require an authenticated organization session (`requireOrgani
 | `POST /api/machinery/maintenance/[id]/complete` | `machinery.manage` | Complete maintenance, restore equipment status, & update service due hours |
 | `GET /api/machinery/fuel` | `machinery.view` | List fuel consumption logs with L/hr efficiency |
 | `POST /api/machinery/fuel` | `machinery.manage` | Record fuel fill, compute efficiency, update meter hours, & optionally deduct fuel stock |
+
+---
+
+## Phase 7 Harvest, Post-Harvest & Storage APIs
+
+| Method & Path | Required Permission | Purpose |
+| :--- | :--- | :--- |
+| `GET /api/harvest/stats` | `harvest.view` | Yield, losses, labour cost, storage balance, wastage, & Recharts production series |
+| `GET /api/harvest/grades` | `harvest.view` | List product quality grades |
+| `POST /api/harvest/grades` | `harvest.manage` | Create product quality grade |
+| `GET /api/harvest/plans` | `harvest.view` | List harvest plans and schedules |
+| `POST /api/harvest/plans` | `harvest.manage` | Schedule harvest plan linked to cultivation cycle |
+| `GET /api/harvest/records` | `harvest.view` | List plot/cycle harvest records |
+| `POST /api/harvest/records` | `harvest.manage` | Log harvest record and atomically generate traceable `HarvestBatch` |
+| `GET /api/harvest/batches` | `harvest.view` | List traceable harvest batches |
+| `POST /api/harvest/batches/[id]/receive` | `harvest.manage` | Receive harvest batch into warehouse storage location and create `harvest_intake` inventory transaction |
+| `POST /api/harvest/batches/[id]/dispatch` | `harvest.manage` | Update packaging, prepare for dispatch, or mark dispatched (blocks quarantined batches) |
+| `GET /api/harvest/inspections` | `harvest.view` | List quality inspections |
+| `POST /api/harvest/inspections` | `harvest.manage` | Record inspection and auto-sync batch / `InventoryBatch` quarantine status |
+| `GET /api/harvest/wastage` | `harvest.view` | List spoilage and wastage records |
+| `POST /api/harvest/wastage` | `harvest.manage` | Record wastage and atomically deduct batch, storage occupancy, & `wastage` inventory stock |
+| `GET /api/warehouses/locations` | `warehouses.view` | List storage zones, bins, silos, and cold rooms |
+| `POST /api/warehouses/locations` | `warehouses.manage` | Create storage location inside a warehouse |
+| `DELETE /api/warehouses/locations/[id]` | `warehouses.manage` | Soft-delete unoccupied storage location |

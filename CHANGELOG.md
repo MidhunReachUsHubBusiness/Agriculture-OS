@@ -2,6 +2,18 @@
 
 All notable changes to the Agriculture ERP Management System are documented in this file.
 
+## [0.8.0] - 2026-12-24 — Phase 7: Harvest & Post-Harvest Management
+
+### Added
+- **Models & Ledger Extensions**: Reused `WarehouseModel` and added 7 tenant-scoped models: `StorageLocationModel`, `ProductGradeModel`, `HarvestPlanModel`, `HarvestRecordModel`, `HarvestBatchModel`, `QualityInspectionModel`, and `WastageRecordModel`. Extended `INVENTORY_TRANSACTION_TYPES` with `"harvest_intake"` and `"wastage"`, `INVENTORY_REFERENCE_TYPES` with `"harvest_batch"`, `"wastage_record"`, and `"quality_inspection"`, and `AuditLogModel` `resourceType` with `"harvest" | "storage" | "quality" | "wastage"`.
+- **Traceability & Transactional Warehouse Workflows (`src/modules/harvest/services/harvest.service.ts`)**:
+  - `createHarvestRecord` transactionally generates a `HarvestBatch` traceable to `organizationId`, `farmId`, `plotId`, `cultivationCycleId`, `cropId`, and `harvestDate`.
+  - `receiveHarvestBatchIntoStorage` checks `StorageLocation` capacity and executes `applyInventoryMovementTx` (`harvest_intake`) inside `withTransaction()`.
+  - `createQualityInspection` syncs `quarantine` / `rejected` outcomes to both `HarvestBatch` and linked `InventoryBatch` status.
+  - `createWastageRecord` atomically deducts batch balance, storage occupancy, and `InventoryBatch` stock (`wastage`).
+- **API Routes & 5 UI Pages**: Added `/api/harvest/*`, `/api/warehouses/locations/*`, `/harvest`, `/harvest/plans`, `/harvest/records`, `/harvest/batches`, and `/harvest/quality`.
+- **Seed & Tests**: Extended `src/scripts/seed.ts` with Phase 7 harvest/post-harvest data and added `src/__tests__/phase7-harvest-warehouse.test.ts`.
+
 ## [0.7.0] - 2026-12-24 — Phase 6: Employee, Labour & Machinery Management
 
 ### Added

@@ -39,6 +39,13 @@ import { EquipmentModel } from "../modules/machinery/models/equipment.model";
 import { EquipmentAllocationModel } from "../modules/machinery/models/equipment-allocation.model";
 import { MaintenanceRecordModel } from "../modules/machinery/models/maintenance-record.model";
 import { FuelRecordModel } from "../modules/machinery/models/fuel-record.model";
+import { StorageLocationModel } from "../modules/warehouses/models/storage-location.model";
+import { ProductGradeModel } from "../modules/harvest/models/product-grade.model";
+import { HarvestPlanModel } from "../modules/harvest/models/harvest-plan.model";
+import { HarvestRecordModel } from "../modules/harvest/models/harvest-record.model";
+import { HarvestBatchModel } from "../modules/harvest/models/harvest-batch.model";
+import { QualityInspectionModel } from "../modules/harvest/models/quality-inspection.model";
+import { WastageRecordModel } from "../modules/harvest/models/wastage-record.model";
 
 function loadEnvLocalIfPresent() {
   const envPath = path.resolve(process.cwd(), ".env.local");
@@ -1726,6 +1733,187 @@ async function seedWorkforceAndMachinery(params: {
   });
 }
 
+async function seedHarvestAndPostHarvest(params: {
+  organizationId: mongoose.Types.ObjectId;
+  farmId: mongoose.Types.ObjectId;
+  plotId: mongoose.Types.ObjectId;
+  actorUserId: mongoose.Types.ObjectId;
+  actorName: string;
+}) {
+  const existingGrades = await ProductGradeModel.countDocuments({
+    organizationId: params.organizationId,
+    deletedAt: null,
+  });
+  if (existingGrades > 0) return;
+
+  const now = new Date();
+  const dayMs = 24 * 60 * 60 * 1000;
+  const cycle = await CultivationCycleModel.findOne({
+    organizationId: params.organizationId,
+    deletedAt: null,
+  }).lean();
+  const mainWh = await WarehouseModel.findOne({
+    organizationId: params.organizationId,
+    code: "WH-MAIN",
+    deletedAt: null,
+  }).lean();
+  if (!cycle || !mainWh) return;
+
+  const [gradeA, gradeB] = await Promise.all([
+    ProductGradeModel.create({
+      organizationId: params.organizationId,
+      name: "Grade A — Export Premium",
+      code: "GRD-A",
+      cropId: cycle.cropId,
+      rankOrder: 1,
+      maxMoisturePercent: 13.5,
+      maxDefectPercent: 1.5,
+      priceMultiplier: 1.2,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+    ProductGradeModel.create({
+      organizationId: params.organizationId,
+      name: "Grade B — Commercial Standard",
+      code: "GRD-B",
+      cropId: cycle.cropId,
+      rankOrder: 2,
+      maxMoisturePercent: 15.0,
+      maxDefectPercent: 4.0,
+      priceMultiplier: 1.0,
+      isActive: true,
+      createdBy: params.actorUserId,
+      updatedBy: params.actorUserId,
+    }),
+  ]);
+
+  const loc = await StorageLocationModel.create({
+    organizationId: params.organizationId,
+    warehouseId: mainWh._id,
+    name: "Grain Silo Bay A1",
+    code: "SILO-A1",
+    locationType: "silo_cell",
+    status: "active",
+    capacityKg: 50000,
+    currentOccupancyKg: 4820,
+    targetTempC: 14,
+    targetHumidityPercent: 55,
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  const plan = await HarvestPlanModel.create({
+    organizationId: params.organizationId,
+    planCode: "HP-2026-001",
+    title: "North Block Winter Wheat Harvest",
+    farmId: params.farmId,
+    plotId: params.plotId,
+    cultivationCycleId: cycle._id,
+    cropId: cycle.cropId,
+    scheduledStartDate: new Date(now.getTime() - 2 * dayMs),
+    scheduledEndDate: new Date(now.getTime() + 2 * dayMs),
+    expectedYieldKg: 5200,
+    estimatedLabourCost: 750,
+    estimatedCrewSize: 6,
+    targetWarehouseId: mainWh._id,
+    status: "completed",
+    supervisorName: params.actorName,
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  const recordId = new mongoose.Types.ObjectId();
+  const batchId = new mongoose.Types.ObjectId();
+
+  await HarvestBatchModel.create({
+    _id: batchId,
+    organizationId: params.organizationId,
+    batchCode: "HB-2026-WHT01",
+    harvestRecordId: recordId,
+    farmId: params.farmId,
+    plotId: params.plotId,
+    cultivationCycleId: cycle._id,
+    cropId: cycle.cropId,
+    harvestDate: new Date(now.getTime() - 1 * dayMs),
+    gradeId: gradeA._id,
+    initialQuantityKg: 4880,
+    currentQuantityKg: 4820,
+    wastageQuantityKg: 60,
+    packagingType: "jute_sacks",
+    packagedUnits: 96,
+    unitWeightKg: 50,
+    warehouseId: mainWh._id,
+    storageLocationId: loc._id,
+    unitCostEstimate: 0.45,
+    receivedAt: now,
+    status: "in_storage",
+    notes: `Traceable to ${gradeB.code} overflow checked`,
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  await HarvestRecordModel.create({
+    _id: recordId,
+    organizationId: params.organizationId,
+    recordCode: "HRV-2026-001",
+    harvestPlanId: plan._id,
+    farmId: params.farmId,
+    plotId: params.plotId,
+    cultivationCycleId: cycle._id,
+    cropId: cycle.cropId,
+    harvestDate: new Date(now.getTime() - 1 * dayMs),
+    expectedYieldKg: 5200,
+    actualYieldKg: 5000,
+    lossQuantityKg: 120,
+    netYieldKg: 4880,
+    qualityRating: "excellent",
+    gradeId: gradeA._id,
+    moisturePercent: 12.8,
+    labourCost: 720,
+    currency: "USD",
+    harvestedByName: params.actorName,
+    batchId,
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  await QualityInspectionModel.create({
+    organizationId: params.organizationId,
+    inspectionCode: "QI-2026-001",
+    harvestBatchId: batchId,
+    warehouseId: mainWh._id,
+    gradeId: gradeA._id,
+    inspectedAt: now,
+    inspectorName: params.actorName,
+    moisturePercent: 12.8,
+    foreignMatterPercent: 0.4,
+    defectPercent: 0.9,
+    temperatureC: 15,
+    outcome: "passed",
+    observations: "Clean grain lot meeting export moisture specification.",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+
+  await WastageRecordModel.create({
+    organizationId: params.organizationId,
+    wastageCode: "WST-2026-001",
+    harvestBatchId: batchId,
+    warehouseId: mainWh._id,
+    storageLocationId: loc._id,
+    recordedAt: now,
+    cause: "shrinkage",
+    quantityKg: 60,
+    estimatedLossValue: 27,
+    currency: "USD",
+    recordedByName: params.actorName,
+    disposalMethod: "Moisture loss during intake drying",
+    createdBy: params.actorUserId,
+    updatedBy: params.actorUserId,
+  });
+}
+
 async function main() {
   loadEnvLocalIfPresent();
 
@@ -1895,6 +2083,14 @@ async function main() {
     actorName: farmManager.name,
   });
 
+  await seedHarvestAndPostHarvest({
+    organizationId: org1._id,
+    farmId: org1Assets.farm._id,
+    plotId: org1Assets.plot._id,
+    actorUserId: farmManager._id,
+    actorName: farmManager.name,
+  });
+
   const org2Assets = await seedFarmAssets({
     organizationId: org2._id,
     managerMembershipId: ownerOrg2Membership._id,
@@ -1933,10 +2129,10 @@ async function main() {
     { $set: { activeOrganizationId: org1._id } }
   );
 
-  console.info("Seed completed successfully (Phases 1, 2, 3, 4, 5 & 6):");
+  console.info("Seed completed successfully (Phases 1–7):");
   console.info("  Organizations: Green Valley Estates, Sunrise Agro Cooperative");
   console.info(
-    "  Farms, Plots, Crops, Cultivation Cycles, Field Tasks, Inventory/POs, Employees/Wages, and Equipment/Maintenance seeded."
+    "  Farms, Plots, Crops, Cycles, Tasks, Inventory/POs, Workforce/Machinery, and Harvest/Post-Harvest seeded."
   );
   console.info("  Demo Users (password: AgriSeed!2026):");
   console.info("    - owner@greenvalley.dev");

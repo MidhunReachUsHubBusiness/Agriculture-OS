@@ -207,3 +207,32 @@ All Phase 1 and Phase 2 organization-owned collections use `createTenantSchema()
 ### 8. `fuelrecords` (`FuelRecordModel` — `src/modules/machinery/models/fuel-record.model.ts`)
 - **Fields**: `organizationId`, `fuelCode`, `equipmentId`, `farmId`, `cultivationCycleId`, `operatorEmployeeId`, `fueledAt`, `quantityLiters`, `unitCost`, `totalCost`, `currency`, `meterHoursAtFill`, `previousMeterHours`, `hoursSinceLastFill`, `fuelEfficiencyLitersPerHour`, `inventoryItemId`, `warehouseId`, `transactionId`, `supplierOrStation`, `notes`.
 - **Indexes**: Unique partial `{ organizationId: 1, fuelCode: 1 }` (`deletedAt: null`), `{ organizationId: 1, equipmentId: 1, fueledAt: -1 }`.
+
+---
+
+## Phase 7 Collections (`src/modules/harvest/models/`, `src/modules/warehouses/models/`)
+
+> **Ledger Extension (`inventorytransactions`)**: Added `"harvest_intake"` and `"wastage"` to `transactionType`, and `"harvest_batch"`, `"wastage_record"`, `"quality_inspection"` to `referenceType`.
+> **Audit Extension (`auditlogs`)**: Added `"harvest" | "storage" | "quality" | "wastage"` to `resourceType`.
+> **Reused Existing Model**: `WarehouseModel` (`warehouses`) from Phase 5.
+
+### 1. `storagelocations` (`StorageLocationModel` — `src/modules/warehouses/models/storage-location.model.ts`)
+- **Fields**: `organizationId`, `warehouseId`, `name`, `code`, `locationType` (`zone | rack | bin | cold_room | silo_cell | pallet_bay | loading_dock`), `status` (`active | full | maintenance | inactive`), `capacityKg`, `currentOccupancyKg`, `targetTempC`, `targetHumidityPercent`, `aisle`, `row`, `notes`.
+
+### 2. `productgrades` (`ProductGradeModel` — `src/modules/harvest/models/product-grade.model.ts`)
+- **Fields**: `organizationId`, `name`, `code`, `cropId`, `rankOrder`, `maxMoisturePercent`, `maxDefectPercent`, `priceMultiplier`, `description`, `isActive`.
+
+### 3. `harvestplans` (`HarvestPlanModel` — `src/modules/harvest/models/harvest-plan.model.ts`)
+- **Fields**: `organizationId`, `planCode`, `title`, `farmId`, `plotId`, `cultivationCycleId`, `cropId`, `scheduledStartDate`, `scheduledEndDate`, `expectedYieldKg`, `estimatedLabourCost`, `estimatedCrewSize`, `targetWarehouseId`, `status` (`draft | scheduled | in_progress | completed | cancelled`), `supervisorName`, `notes`.
+
+### 4. `harvestrecords` (`HarvestRecordModel` — `src/modules/harvest/models/harvest-record.model.ts`)
+- **Fields**: `organizationId`, `recordCode`, `harvestPlanId`, `farmId`, `plotId`, `cultivationCycleId`, `cropId`, `harvestDate`, `expectedYieldKg`, `actualYieldKg`, `lossQuantityKg`, `netYieldKg`, `qualityRating`, `gradeId`, `moisturePercent`, `labourCost`, `currency`, `harvestedByName`, `batchId`, `notes`.
+
+### 5. `harvestbatches` (`HarvestBatchModel` — `src/modules/harvest/models/harvest-batch.model.ts`)
+- **Fields**: `organizationId`, `batchCode`, `harvestRecordId`, `farmId`, `plotId`, `cultivationCycleId`, `cropId`, `harvestDate`, `gradeId`, `initialQuantityKg`, `currentQuantityKg`, `wastageQuantityKg`, `packagingType`, `packagedUnits`, `unitWeightKg`, `inventoryItemId`, `warehouseId`, `storageLocationId`, `inventoryBatchId`, `inventoryTransactionId`, `unitCostEstimate`, `receivedAt`, `expiryDate`, `dispatchReference`, `dispatchedAt`, `status`, `notes`.
+
+### 6. `qualityinspections` (`QualityInspectionModel` — `src/modules/harvest/models/quality-inspection.model.ts`)
+- **Fields**: `organizationId`, `inspectionCode`, `harvestBatchId`, `warehouseId`, `gradeId`, `inspectedAt`, `inspectorName`, `moisturePercent`, `foreignMatterPercent`, `defectPercent`, `temperatureC`, `outcome` (`passed | conditional | quarantine | rejected`), `observations`, `correctiveAction`.
+
+### 7. `wastagerecords` (`WastageRecordModel` — `src/modules/harvest/models/wastage-record.model.ts`)
+- **Fields**: `organizationId`, `wastageCode`, `harvestBatchId`, `warehouseId`, `storageLocationId`, `recordedAt`, `cause`, `quantityKg`, `estimatedLossValue`, `currency`, `inventoryTransactionId`, `recordedByName`, `disposalMethod`, `notes`.

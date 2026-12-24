@@ -24,6 +24,7 @@ src/
       purchasing/                 # Phase 5 Procurement UI: /purchasing/suppliers, /orders, /orders/[id], /receipts
       workforce/                  # Phase 6 Workforce & Labour UI: /workforce, /employees, /employees/[id], /attendance, /labour
       machinery/                  # Phase 6 Machinery & Fleet UI: /machinery, /equipment, /equipment/[id], /maintenance, /fuel
+      harvest/                    # Phase 7 Harvest & Post-Harvest UI: /harvest, /plans, /records, /batches, /quality
     api/
       auth/                       # Auth.js + register + forgot/reset password
       organizations/              # Multi-org CRUD & switching
@@ -36,6 +37,8 @@ src/
       purchasing/                 # Suppliers, purchase orders/requisitions, approve/cancel, GRN, invoices, payments, returns
       workforce/                  # Employees, documents, daily attendance, leaves, labour & wage records, stats
       machinery/                  # Equipment, allocations, maintenance scheduling & completion, fuel consumption, stats
+      harvest/                    # Plans, grades, records, traceable batches, receive/dispatch, inspections, wastage, stats
+      warehouses/locations/       # Warehouse storage zone/bin/silo CRUD
       uploads/logo/, uploads/land-asset/, uploads/task-attachment/, uploads/employee-document/
       health/
   modules/
@@ -50,6 +53,7 @@ src/
     purchasing/                   # SupplierModel, PurchaseOrderModel, PurchaseOrderItemModel, GoodsReceiptModel, transactional PO/GRN/invoice/payment/return services & UI views
     workforce/                    # EmployeeModel, AttendanceModel, LeaveModel, WageRecordModel, attendance/wage engines & UI views
     machinery/                    # EquipmentModel, EquipmentAllocationModel, MaintenanceRecordModel, FuelRecordModel, fleet/maintenance/fuel engines & UI views
+    harvest/                      # HarvestPlanModel, HarvestRecordModel, HarvestBatchModel, ProductGradeModel, QualityInspectionModel, WastageRecordModel, services & UI views
   lib/
     auth/                         # Auth.js v5 config, server-session resolver, granular permissions & TenantContext guards
     db/                           # Cached Mongoose connection, withTransaction(), base tenant schema factories
@@ -90,3 +94,9 @@ src/
 - **Workforce RBAC & Tenant Isolation**: `employees.view` / `employees.manage` and `machinery.view` / `machinery.manage` govern all employee, attendance, leave, wage, equipment, maintenance, and fuel routes.
 - **Audited Attendance & Labour Cost Allocation**: Daily check-in/out computes regular vs. overtime hours against employee `standardHoursPerDay`; edits require a `correctionReason` appended to `Attendance.correctionHistory`. `WageRecord` calculates daily, monthly, or hourly gross pay and associates labour expenses directly with `farmId`, `plotId`, and `cultivationCycleId` for Recharts cost analytics.
 - **Machinery & Inventory Spare Parts Sync**: Equipment allocations guard availability and advance `Equipment.currentMeterHours` upon completion; fuel fills calculate `fuelEfficiencyLitersPerHour`; maintenance records & completions atomically deduct spare parts from `InventoryBatch` via `applyInventoryMovementTx` inside `withTransaction()`.
+
+## Phase 7 Harvest Traceability & Post-Harvest Warehouse Ledger
+
+- **End-to-End Traceability**: Every `HarvestRecord` transactionally generates a `HarvestBatch` carrying `organizationId`, `farmId`, `plotId`, `cultivationCycleId`, `cropId`, and `harvestDate`.
+- **Atomic Warehouse Receiving & Wastage**: Receiving a batch (`receiveHarvestBatchIntoStorage`) executes `applyInventoryMovementTx` (`transactionType: "harvest_intake"`), verifies/updates `StorageLocation.currentOccupancyKg`, and links `inventoryBatchId` & `inventoryTransactionId`. Post-harvest `WastageRecord` creation deducts both batch balance, storage occupancy, and inventory ledger stock (`transactionType: "wastage"`).
+- **Quality Quarantine Sync**: Failed/quarantined `QualityInspection` outcomes lock both `HarvestBatch` and linked `InventoryBatch` status to `"quarantined"`, blocking dispatch readiness.

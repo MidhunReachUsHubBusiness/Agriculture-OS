@@ -142,6 +142,7 @@ const POSITIVE_MOVEMENT_TYPES = new Set<InventoryTransactionType>([
   "adjustment_in",
   "transfer_in",
   "goods_receipt",
+  "harvest_intake",
 ]);
 
 /**

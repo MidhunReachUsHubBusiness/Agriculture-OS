@@ -15,6 +15,7 @@ import {
   Tractor,
   UserCheck,
   Users,
+  Wheat,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -278,6 +279,15 @@ export default async function DashboardOverviewPage() {
               >
                 <Tractor className="size-4" />
                 Machinery & Fleet
+              </Link>
+            )}
+            {hasPermission(sessionUser.permissions, "harvest.view") && (
+              <Link
+                href="/harvest"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Wheat className="size-4" />
+                Harvest & Batches
               </Link>
             )}
             {hasPermission(sessionUser.permissions, "organization.view") && (

@@ -315,6 +315,41 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     ],
   },
   {
+    label: "Harvest & Post-Harvest",
+    items: [
+      {
+        title: "Harvest Dashboard",
+        href: "/harvest",
+        iconName: "wheat",
+        requiredPermission: "harvest.view",
+      },
+      {
+        title: "Plans & Grades",
+        href: "/harvest/plans",
+        iconName: "calendar-days",
+        requiredPermission: "harvest.view",
+      },
+      {
+        title: "Harvest Records",
+        href: "/harvest/records",
+        iconName: "clipboard-list",
+        requiredPermission: "harvest.view",
+      },
+      {
+        title: "Traceable Batches",
+        href: "/harvest/batches",
+        iconName: "boxes",
+        requiredPermission: "harvest.view",
+      },
+      {
+        title: "Quality & Storage",
+        href: "/harvest/quality",
+        iconName: "check-square",
+        requiredPermission: "harvest.view",
+      },
+    ],
+  },
+  {
     label: "Organization Admin",
     items: [
       {
@@ -353,9 +388,9 @@ export const ERP_NAVIGATION: ErpNavGroup[] = [
     label: "Operations Roadmap",
     items: [
       {
-        title: "Harvest & Sales",
+        title: "Customers & Sales",
         href: "/dashboard",
-        iconName: "wheat",
+        iconName: "shopping-cart",
         badge: "Next Phase",
         disabled: true,
       },
