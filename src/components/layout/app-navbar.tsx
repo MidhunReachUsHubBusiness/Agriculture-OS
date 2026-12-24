@@ -34,6 +34,9 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+const UNREAD_CACHE_TTL_MS = 30_000;
+const unreadBadgeCache = new Map<string, { count: number; fetchedAt: number }>();
+
 export function AppNavbar({
   sessionUser,
   onOpenMobileMenu,
@@ -41,25 +44,35 @@ export function AppNavbar({
   sessionUser: AuthSessionUser;
   onOpenMobileMenu: () => void;
 }) {
-  const [unreadCount, setUnreadCount] = useState(0);
+  const orgId = sessionUser.activeOrganizationId;
+  const cached = orgId ? unreadBadgeCache.get(orgId) : undefined;
+  const [unreadCount, setUnreadCount] = useState(cached?.count ?? 0);
 
   useEffect(() => {
-    if (!sessionUser.activeOrganizationId) return;
-    let cancelled = false;
-    fetch("/api/notifications?limit=1")
+    if (!orgId) return;
+    const entry = unreadBadgeCache.get(orgId);
+    if (entry && Date.now() - entry.fetchedAt < UNREAD_CACHE_TTL_MS) {
+      return;
+    }
+
+    const controller = new AbortController();
+    fetch("/api/notifications?limit=1", { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
-        if (cancelled || !payload) return;
+        if (!payload) return;
         const count = Number(payload?.data?.unreadCount ?? 0);
-        if (!Number.isNaN(count)) setUnreadCount(count);
+        if (!Number.isNaN(count)) {
+          unreadBadgeCache.set(orgId, { count, fetchedAt: Date.now() });
+          setUnreadCount(count);
+        }
       })
       .catch(() => {
-        // Non-blocking navbar badge check
+        // Non-blocking navbar badge check (includes AbortError)
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
-  }, [sessionUser.activeOrganizationId]);
+  }, [orgId]);
 
   return (
     <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b bg-background/95 px-4 backdrop-blur-xs sm:px-6 lg:px-8">
@@ -97,7 +110,11 @@ export function AppNavbar({
       <div className="flex items-center gap-2.5">
         <Link
           href="/notifications"
-          aria-label="Notifications"
+          aria-label={
+            unreadCount > 0
+              ? `Notifications (${unreadCount} unread)`
+              : "Notifications"
+          }
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon-sm" }),
             "relative"

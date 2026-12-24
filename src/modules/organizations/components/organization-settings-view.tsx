@@ -402,6 +402,10 @@ export function OrganizationSettingsView({
                   <img
                     src={logoUrl}
                     alt={`${organization.name} logo`}
+                    width={64}
+                    height={64}
+                    loading="lazy"
+                    decoding="async"
                     className="size-full object-cover"
                   />
                 ) : (
